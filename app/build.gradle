@@ -1,6 +1,6 @@
 plugins { id 'com.android.application' }
 android { namespace 'org.bujji.voice'; compileSdk 35
- defaultConfig { applicationId 'org.bujji.voice'; minSdk 26; targetSdk 34; versionCode 12; versionName '1.2-listening-overview' }
+ defaultConfig { applicationId 'org.bujji.voice'; minSdk 26; targetSdk 34; versionCode 13; versionName '1.3-mascot-ui' }
  compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
 }
 dependencies { implementation 'com.google.mlkit:translate:17.0.3' }
