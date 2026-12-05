@@ -1,0 +1,26 @@
+package org.bujji.voice.core;
+import java.util.*;
+public final class MessageSession {
+ public static final class Item{
+  public final String source,sender,body;public final long time;
+  public Item(String source,String sender,String body,long time){this.source=source;this.sender=sender;this.body=body;this.time=time;}
+ }
+ private List<Item> items=new ArrayList<>();private int index=-1;
+ public boolean active(){return !items.isEmpty();}
+ public void clear(){items.clear();index=-1;}
+ public static boolean sensitive(String s){return s!=null&&s.toLowerCase(Locale.ROOT).matches("(?s).*(\\botp\\b|one[ -]?time|verification|authentication|security code|login code|passcode|password|pin code|\\bpin\\b|cvv|ఓటీపీ|పాస్వర్డ్|\\b\\d{4,8}\\b).*");}
+ public int load(List<Item> input,String filter){
+  clear();Set<String> seen=new HashSet<>();
+  List<Item> sorted=new ArrayList<>(input);sorted.sort(Comparator.comparingLong((Item x)->x.time).reversed());
+  for(Item x:sorted){if(items.size()>=20)break;if(!filter.isEmpty()&&!filter.equals(x.source))continue;if(x.body==null||x.body.trim().isEmpty())continue;String key=x.source+"\n"+x.sender+"\n"+x.body;if(seen.add(key))items.add(x);}
+  return items.size();
+ }
+ public String next(){if(index+1>=items.size())return "ఇంకా మెసేజ్‌లు లేవు.";index++;return current();}
+ public String previous(){if(index<=0)return "ఇదే మొదటి మెసేజ్.";index--;return current();}
+ public String current(){
+  if(index<0||index>=items.size())return "చదవడానికి మెసేజ్ లేదు.";
+  Item x=items.get(index);
+  String text=sensitive(x.sender+" "+x.body)?"సున్నితమైన సమాచారం ఉండవచ్చు. ఈ మెసేజ్ చదవడం లేదు.":(x.source.equals("whatsapp")?"వాట్సాప్. ":x.source.equals("sms")?"ఎస్ ఎం ఎస్. ":"")+x.sender+" నుంచి. "+x.body.substring(0,Math.min(1200,x.body.length()));
+  return text+(index+1<items.size()?" తర్వాతి మెసేజ్ చదవనా?":" ఇంకా మెసేజ్‌లు లేవు. మళ్ళీ చదవాలంటే చెప్పండి.");
+ }
+}

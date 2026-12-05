@@ -1,7 +1,7 @@
 package org.bujji.voice.core;
 import java.util.*;
 public final class IntentParser {
- public enum Kind {CALL, READ, REPEAT, STOP, YES, NO, UNKNOWN}
+ public enum Kind {CALL, READ, CHECK_MESSAGES, NEXT_MESSAGE, PREVIOUS_MESSAGE, REPEAT, STOP, YES, NO, UNKNOWN}
  public static final class Intent {public final Kind kind; public final String query; Intent(Kind k,String q){kind=k;query=q;}}
  public static String norm(String s){return java.text.Normalizer.normalize(s==null?"":s,java.text.Normalizer.Form.NFC).toLowerCase(Locale.ROOT).replaceAll("[\u200B-\u200D\uFEFF]","").replaceAll("[\\p{Punct}।॥“”‘’–—]"," ").trim().replaceAll("\\s+"," ");}
  static boolean one(String s,String... choices){return Arrays.asList(choices).contains(s);}
@@ -12,7 +12,12 @@ public final class IntentParser {
  if(one(s,"వద్దు","వద్దండి","కాదు","no","vaddu","ledu","లేదు"))return new Intent(Kind.NO,"");
  if(one(s,"అవును","ఔను","అవునండి","yes","avunu","సరే","sare"))return new Intent(Kind.YES,"");
  if(one(s,"మళ్ళీ","మళ్లీ","మళ్ళీ చదువు","మళ్లీ చదువు","మళ్ళీ చెప్పు","repeat","read again","malli chaduvu"))return new Intent(Kind.REPEAT,"");
- if(s.matches(".*(మెసేజ్|మెసేజ|సందేశ|\\bmessages?\\b|\\bsms\\b).*"))return new Intent(Kind.READ,"");
+ if(one(s,"తర్వాతది","తరువాతది","తర్వాతది చదువు","తర్వాత మెసేజ్","నెక్స్ట్","next","next message","next one","tarvatadi"))return new Intent(Kind.NEXT_MESSAGE,"");
+ if(one(s,"ముందుది","ముందుది చదువు","ముందు మెసేజ్","previous","previous message","prev"))return new Intent(Kind.PREVIOUS_MESSAGE,"");
+ String source=s.matches(".*(వాట్సాప్|వాట్సప్|వాట్సాపు|whatsapp|whats app).*")?"whatsapp":s.matches(".*(ఎస్ ఎం ఎస్|ఎస్ఎంఎస్|\\bsms\\b).*")?"sms":"";
+ if(s.matches(".*(మెసేజ్|మెసేజ|సందేశ|\\bmessages?\\b|\\bsms\\b|వాట్సాప్|వాట్సప్|whatsapp).*")&&s.matches(".*(ఉందా|ఉన్నాయా|వచ్చిందా|వచ్చాయా|check|any|how many).*"))return new Intent(Kind.CHECK_MESSAGES,source);
+ if(!source.isEmpty()||one(s,"చదువు","చదవండి","read","chaduvu"))return new Intent(Kind.READ,source);
+ if(s.matches(".*(మెసేజ్|మెసేజ|సందేశ|\\bmessages?\\b|\\bsms\\b).*"))return new Intent(Kind.READ,source);
  String command="(ఫోన్|కాల్|\\bcall\\b|\\bphone\\b|\\bdial\\b|\\bring\\b)";
  if(s.matches(".*"+command+".*")){
  String q=s.replaceAll(command," ").replaceAll("(చేయండి|చేయాలి|చెయ్యాలి|చెయ్యండి|చెయ్యి|చేయి|చెయ్|చెయ్య్|\\bchey(?:y)?i\\b|\\bcheyandi\\b|\\bcheyyali\\b|\\bchey\\b|\\bplease\\b|\\bmake a\\b|\\bto\\b)"," ").replaceAll("\\s+"," ").trim();
