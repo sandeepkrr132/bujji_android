@@ -1,0 +1,11 @@
+package org.bujji.voice.core;
+import java.util.*;
+public final class RelationshipMeaning {
+ private static final Map<String,String> meanings=new HashMap<>();private static final Map<String,String> labels=new HashMap<>();
+ static {group("mother","అమ్మ","amma","mom","mum","mother","mummy","మమ్మీ");group("father","నాన్న","nanna","dad","daddy","father","డాడీ");group("mamayya","మామయ్య","మావయ్య","mamaiya","mamayya","mamaiah","mavayya","mavayya","mavaiya","mamaya","mama","మామ","మావ");group("athamma","అత్తమ్మ","అత్తయ్య","athamma","attamma","attayya","athayya","atta","అత్త");group("son_in_law","అల్లుడు","alludu","aludu","son in law");group("daughter_in_law","కోడలు","kodalu","kodhalu","daughter in law");group("elder_son","పెద్ద కొడుకు","pedda koduku","elder son","older son");group("younger_son","చిన్న కొడుకు","chinna koduku","younger son");group("elder_daughter","పెద్ద కూతురు","pedda kuthuru","elder daughter");group("younger_daughter","చిన్న కూతురు","chinna kuthuru","younger daughter");group("elder_brother","అన్నయ్య","అన్న","anna","annayya","annaiya","elder brother");group("younger_brother","తమ్ముడు","thammudu","tammudu","younger brother");group("elder_sister","అక్క","అక్కయ్య","akka","akkayya","elder sister");group("younger_sister","చెల్లి","chelli","cheli","younger sister");group("pinni","పిన్ని","pinni","pini");group("babai","బాబాయి","బాబాయ్","babai","babay");group("wife","భార్య","wife","bharya");group("husband","భర్త","husband","bhartha","bharta");}
+ private static String key(String s){return ContactMatcher.phonetic(s).replaceAll("\\s+","");}
+ private static void group(String id,String label,String... aliases){labels.put(id,label);meanings.put(key(label),id);for(String a:aliases)meanings.put(key(a),id);}
+ public static Set<String> keys(String raw){Set<String> out=new HashSet<>();String n=IntentParser.norm(raw);for(String s:new String[]{n,IntentParser.stripSuffix(n),n.replaceFirst("(కి|కు|క్కి|క్కు|ki|ku)$","")}){String k=key(s);if(k.isEmpty())continue;out.add("text:"+k);String id=meanings.get(k);if(id!=null)out.add("relation:"+id);}return out;}
+ public static String spoken(String raw){String id=meanings.get(key(raw));return id==null?raw:labels.get(id);}
+ private RelationshipMeaning(){}
+}

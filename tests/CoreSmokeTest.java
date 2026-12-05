@@ -2,6 +2,11 @@ import org.bujji.voice.core.*;import java.util.*;
 public class CoreSmokeTest {
  static void check(boolean ok,String name){if(!ok)throw new AssertionError(name);}
  public static void main(String[] args){
+ if(java.util.Collections.disjoint(org.bujji.voice.core.RelationshipMeaning.keys("Mamaiya"),org.bujji.voice.core.RelationshipMeaning.keys(org.bujji.voice.core.IntentParser.parse("మామయ్యకి కాల్ చెయ్").query)))throw new AssertionError("Mamaiya Telugu command");
+ if(java.util.Collections.disjoint(org.bujji.voice.core.RelationshipMeaning.keys("mother"),org.bujji.voice.core.RelationshipMeaning.keys("అమ్మ")))throw new AssertionError("Mother meaning");
+ if(java.util.Collections.disjoint(org.bujji.voice.core.RelationshipMeaning.keys("Alludu"),org.bujji.voice.core.RelationshipMeaning.keys("son in law")))throw new AssertionError("Son in law meaning");
+ if(!java.util.Collections.disjoint(org.bujji.voice.core.RelationshipMeaning.keys("పెద్ద కొడుకు"),org.bujji.voice.core.RelationshipMeaning.keys("చిన్న కొడుకు")))throw new AssertionError("Do not merge elder and younger son");
+
  List<ContactMatcher.Entry> c=Arrays.asList(new ContactMatcher.Entry("1","Ravi Kumar","9876500001","mobile",Arrays.asList("మా అబ్బాయి")),new ContactMatcher.Entry("2","Amma","9876500002","mobile",null),new ContactMatcher.Entry("3","Suresh Doctor","9876500003","work",null),new ContactMatcher.Entry("4","Suresh Office","9876500004","work",null));
  List<ContactMatcher.Entry> family=Arrays.asList(new ContactMatcher.Entry("5","Daddy","9876500005","mobile",null),new ContactMatcher.Entry("6","Mummy","9876500006","mobile",null),new ContactMatcher.Entry("7","Amma","9876500007","mobile",null));
  for(String q:Arrays.asList("Daddy","DADDY"," daddy ","డాడీ","Dadi","Daddy ki","డాడీకి"))check(ContactMatcher.find(q,family).size()==1&&ContactMatcher.find(q,family).get(0).name.equals("Daddy"),"Daddy variant "+q);
