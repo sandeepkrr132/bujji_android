@@ -19,6 +19,11 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
+      - name: Test conversation core
+        run: |
+          mkdir -p /tmp/bujji-tests
+          javac -encoding UTF-8 -d /tmp/bujji-tests app/src/main/java/org/bujji/voice/core/*.java tests/CoreSmokeTest.java
+          java -cp /tmp/bujji-tests CoreSmokeTest
       - name: Build APK
         run: gradle assembleDebug --stacktrace
       - name: Upload APK

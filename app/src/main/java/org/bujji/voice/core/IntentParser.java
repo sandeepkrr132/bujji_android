@@ -1,0 +1,23 @@
+package org.bujji.voice.core;
+import java.util.*;
+public final class IntentParser {
+ public enum Kind {CALL, READ, REPEAT, STOP, YES, NO, UNKNOWN}
+ public static final class Intent {public final Kind kind; public final String query; Intent(Kind k,String q){kind=k;query=q;}}
+ public static String norm(String s){return java.text.Normalizer.normalize(s==null?"":s,java.text.Normalizer.Form.NFC).toLowerCase(Locale.ROOT).replaceAll("[\u200B-\u200D\uFEFF]","").replaceAll("[\\p{Punct}।॥“”‘’–—]"," ").trim().replaceAll("\\s+"," ");}
+ static boolean one(String s,String... choices){return Arrays.asList(choices).contains(s);}
+ public static String stripSuffix(String s){return norm(s).replaceFirst("(గారికి|గారిని|గారు|కి|కు|gariki|garu|\\s+ki|\\s+ku)$","").trim();}
+ public static Intent parse(String raw){
+ String s=norm(raw).replaceFirst("^(hey bujji|hi bujji|బుజ్జి|bujji|హే బుజ్జి)\\s*","").trim();
+ if(one(s,"ఆపు","ఆపండి","stop","cancel","క్యాన్సిల్","చాలు"))return new Intent(Kind.STOP,"");
+ if(one(s,"వద్దు","వద్దండి","కాదు","no","vaddu","ledu","లేదు"))return new Intent(Kind.NO,"");
+ if(one(s,"అవును","ఔను","అవునండి","yes","avunu","సరే","sare"))return new Intent(Kind.YES,"");
+ if(one(s,"మళ్ళీ","మళ్లీ","మళ్ళీ చదువు","మళ్లీ చదువు","మళ్ళీ చెప్పు","repeat","read again","malli chaduvu"))return new Intent(Kind.REPEAT,"");
+ if(s.matches(".*(మెసేజ్|మెసేజ|సందేశ|\\bmessages?\\b|\\bsms\\b).*"))return new Intent(Kind.READ,"");
+ String command="(ఫోన్|కాల్|\\bcall\\b|\\bphone\\b|\\bdial\\b|\\bring\\b)";
+ if(s.matches(".*"+command+".*")){
+ String q=s.replaceAll(command," ").replaceAll("(చేయండి|చేయాలి|చెయ్యాలి|చెయ్యండి|చెయ్యి|చేయి|చెయ్|చెయ్య్|\\bchey(?:y)?i\\b|\\bcheyandi\\b|\\bcheyyali\\b|\\bchey\\b|\\bplease\\b|\\bmake a\\b|\\bto\\b)"," ").replaceAll("\\s+"," ").trim();
+ return new Intent(Kind.CALL,stripSuffix(q));}
+ return new Intent(Kind.UNKNOWN,s);
+ }
+ private IntentParser(){}
+}
