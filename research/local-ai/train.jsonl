@@ -1,0 +1,112 @@
+{"label":"CALL","text":"అమ్మ కి ఫోన్ చేయి"}
+{"label":"CALL","text":"నాన్న కి ఫోన్ చేయి"}
+{"label":"CALL","text":"రవి కి ఫోన్ చేయి"}
+{"label":"CALL","text":"Daddy కి ఫోన్ చేయి"}
+{"label":"CALL","text":"Amma కి ఫోన్ చేయి"}
+{"label":"CALL","text":"Suresh కి ఫోన్ చేయి"}
+{"label":"CALL","text":"అమ్మ తో మాట్లాడాలి"}
+{"label":"CALL","text":"నాన్న తో మాట్లాడాలి"}
+{"label":"CALL","text":"రవి తో మాట్లాడాలి"}
+{"label":"CALL","text":"Daddy తో మాట్లాడాలి"}
+{"label":"CALL","text":"Amma తో మాట్లాడాలి"}
+{"label":"CALL","text":"Suresh తో మాట్లాడాలి"}
+{"label":"CALL","text":"అమ్మ కి కాల్ చెయ్"}
+{"label":"CALL","text":"నాన్న కి కాల్ చెయ్"}
+{"label":"CALL","text":"రవి కి కాల్ చెయ్"}
+{"label":"CALL","text":"Daddy కి కాల్ చెయ్"}
+{"label":"CALL","text":"Amma కి కాల్ చెయ్"}
+{"label":"CALL","text":"Suresh కి కాల్ చెయ్"}
+{"label":"CALL","text":"call అమ్మ"}
+{"label":"CALL","text":"call నాన్న"}
+{"label":"CALL","text":"call రవి"}
+{"label":"CALL","text":"call Daddy"}
+{"label":"CALL","text":"call Amma"}
+{"label":"CALL","text":"call Suresh"}
+{"label":"CALL","text":"phone అమ్మ"}
+{"label":"CALL","text":"phone నాన్న"}
+{"label":"CALL","text":"phone రవి"}
+{"label":"CALL","text":"phone Daddy"}
+{"label":"CALL","text":"phone Amma"}
+{"label":"CALL","text":"phone Suresh"}
+{"label":"CALL","text":"అమ్మ ki phone chey"}
+{"label":"CALL","text":"నాన్న ki phone chey"}
+{"label":"CALL","text":"రవి ki phone chey"}
+{"label":"CALL","text":"Daddy ki phone chey"}
+{"label":"CALL","text":"Amma ki phone chey"}
+{"label":"CALL","text":"Suresh ki phone chey"}
+{"label":"CALL","text":"అమ్మ tho matladali"}
+{"label":"CALL","text":"నాన్న tho matladali"}
+{"label":"CALL","text":"రవి tho matladali"}
+{"label":"CALL","text":"Daddy tho matladali"}
+{"label":"CALL","text":"Amma tho matladali"}
+{"label":"CALL","text":"Suresh tho matladali"}
+{"label":"CALL","text":"ring అమ్మ"}
+{"label":"CALL","text":"ring నాన్న"}
+{"label":"CALL","text":"ring రవి"}
+{"label":"CALL","text":"ring Daddy"}
+{"label":"CALL","text":"ring Amma"}
+{"label":"CALL","text":"ring Suresh"}
+{"label":"READ","text":"మెసేజ్ చదువు"}
+{"label":"READ","text":"వాట్సాప్ చదువు"}
+{"label":"READ","text":"నాకు వచ్చిన సందేశం చెప్పు"}
+{"label":"READ","text":"read my messages"}
+{"label":"READ","text":"sms chaduvu"}
+{"label":"READ","text":"message cheppu"}
+{"label":"READ","text":"whatsapp message chadivi cheppu"}
+{"label":"CHECK","text":"ఏమైనా మెసేజ్ వచ్చిందా"}
+{"label":"CHECK","text":"కొత్త సందేశాలు ఉన్నాయా"}
+{"label":"CHECK","text":"ఎవరైనా మెసేజ్ పెట్టారా"}
+{"label":"CHECK","text":"any new messages"}
+{"label":"CHECK","text":"check sms"}
+{"label":"CHECK","text":"message emaina vachinda"}
+{"label":"NEXT","text":"తర్వాతది చెప్పు"}
+{"label":"NEXT","text":"ఇంకో మెసేజ్ చదువు"}
+{"label":"NEXT","text":"తరువాతది"}
+{"label":"NEXT","text":"next message"}
+{"label":"NEXT","text":"next one"}
+{"label":"NEXT","text":"tarvatadi cheppu"}
+{"label":"PREVIOUS","text":"ముందుది చదువు"}
+{"label":"PREVIOUS","text":"వెనక్కి వెళ్ళు"}
+{"label":"PREVIOUS","text":"previous message"}
+{"label":"PREVIOUS","text":"previous one"}
+{"label":"PREVIOUS","text":"mundudi cheppu"}
+{"label":"REPEAT","text":"మళ్ళీ చెప్పు"}
+{"label":"REPEAT","text":"అది ఇంకోసారి చదువు"}
+{"label":"REPEAT","text":"repeat that"}
+{"label":"REPEAT","text":"say it again"}
+{"label":"REPEAT","text":"malli cheppu"}
+{"label":"PAUSE","text":"ఒక్క నిమిషం ఆగు"}
+{"label":"PAUSE","text":"కొంచెం ఆగు"}
+{"label":"PAUSE","text":"wait a minute"}
+{"label":"PAUSE","text":"hold on"}
+{"label":"PAUSE","text":"okka nimisham"}
+{"label":"RESUME","text":"ఇప్పుడు కొనసాగించు"}
+{"label":"RESUME","text":"మళ్ళీ మొదలు పెట్టు"}
+{"label":"RESUME","text":"continue reading"}
+{"label":"RESUME","text":"resume"}
+{"label":"RESUME","text":"ippudu cheppu"}
+{"label":"YES","text":"అవును"}
+{"label":"YES","text":"సరే"}
+{"label":"YES","text":"yes"}
+{"label":"YES","text":"avunu"}
+{"label":"YES","text":"sare"}
+{"label":"NO","text":"వద్దు"}
+{"label":"NO","text":"కాదు"}
+{"label":"NO","text":"no"}
+{"label":"NO","text":"vaddu"}
+{"label":"NO","text":"kaadu"}
+{"label":"STOP","text":"ఆపు"}
+{"label":"STOP","text":"చాలు"}
+{"label":"STOP","text":"stop"}
+{"label":"STOP","text":"cancel"}
+{"label":"STOP","text":"aapu"}
+{"label":"UNKNOWN","text":"వాతావరణం ఎలా ఉంది"}
+{"label":"UNKNOWN","text":"నాకు ఆకలిగా ఉంది"}
+{"label":"UNKNOWN","text":"what is the weather"}
+{"label":"UNKNOWN","text":"hello there"}
+{"label":"UNKNOWN","text":"ఎక్కడ ఉన్నావు"}
+{"label":"UNKNOWN","text":"నాకు తెలియదు"}
+{"label":"UNKNOWN","text":"random words"}
+{"label":"UNKNOWN","text":"daddy"}
+{"label":"UNKNOWN","text":"buddy"}
+{"label":"UNKNOWN","text":"అమ్మ"}

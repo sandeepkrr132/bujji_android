@@ -1,0 +1,2 @@
+# Local intent prototype
+Synthetic seed data: 112 examples; manually authored holdout: 23; accuracy 15/23. Not independent real-user validation. Character n-gram naive Bayes with equal priors and abstention margin. Research-only; not connected to Android actions. Never infer call confirmation from this model. No audio or real contacts in training. Next: independent real-world Telugu speech transcripts, name extraction, per-class safety tests, Android integration.

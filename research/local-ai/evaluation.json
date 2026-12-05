@@ -1,0 +1,121 @@
+{
+  "correct": 15,
+  "total": 23,
+  "results": [
+    {
+      "text": "రాజుకి కాల్ చేయండి",
+      "expected": "CALL",
+      "predicted": "CALL"
+    },
+    {
+      "text": "please phone Lakshmi",
+      "expected": "CALL",
+      "predicted": "CALL"
+    },
+    {
+      "text": "నా వాట్సాప్ సందేశాలు చదివి వినిపించు",
+      "expected": "READ",
+      "predicted": "READ"
+    },
+    {
+      "text": "read the latest text",
+      "expected": "READ",
+      "predicted": "UNKNOWN"
+    },
+    {
+      "text": "కొత్త మెసేజ్ ఏదైనా ఉందా",
+      "expected": "CHECK",
+      "predicted": "CHECK"
+    },
+    {
+      "text": "did I get any messages",
+      "expected": "CHECK",
+      "predicted": "READ"
+    },
+    {
+      "text": "తర్వాతి మెసేజ్ చదవండి",
+      "expected": "NEXT",
+      "predicted": "NEXT"
+    },
+    {
+      "text": "go to the next message",
+      "expected": "NEXT",
+      "predicted": "NEXT"
+    },
+    {
+      "text": "ముందు చదివిన మెసేజ్",
+      "expected": "PREVIOUS",
+      "predicted": "UNKNOWN"
+    },
+    {
+      "text": "go back one message",
+      "expected": "PREVIOUS",
+      "predicted": "READ"
+    },
+    {
+      "text": "మళ్ళీ వినిపించు",
+      "expected": "REPEAT",
+      "predicted": "RESUME"
+    },
+    {
+      "text": "repeat the last one",
+      "expected": "REPEAT",
+      "predicted": "REPEAT"
+    },
+    {
+      "text": "కాసేపు ఆగండి",
+      "expected": "PAUSE",
+      "predicted": "UNKNOWN"
+    },
+    {
+      "text": "wait a second",
+      "expected": "PAUSE",
+      "predicted": "PAUSE"
+    },
+    {
+      "text": "చదవడం కొనసాగించు",
+      "expected": "RESUME",
+      "predicted": "RESUME"
+    },
+    {
+      "text": "keep reading",
+      "expected": "RESUME",
+      "predicted": "RESUME"
+    },
+    {
+      "text": "అవునండి",
+      "expected": "YES",
+      "predicted": "YES"
+    },
+    {
+      "text": "వద్దండి",
+      "expected": "NO",
+      "predicted": "NO"
+    },
+    {
+      "text": "ఆపేయి",
+      "expected": "STOP",
+      "predicted": "CALL"
+    },
+    {
+      "text": "నాకు పాట కావాలి",
+      "expected": "UNKNOWN",
+      "predicted": "UNKNOWN"
+    },
+    {
+      "text": "open camera",
+      "expected": "UNKNOWN",
+      "predicted": "UNKNOWN"
+    },
+    {
+      "text": "call or message",
+      "expected": "UNKNOWN",
+      "predicted": "READ"
+    },
+    {
+      "text": "what time is it",
+      "expected": "UNKNOWN",
+      "predicted": "UNKNOWN"
+    }
+  ]
+}
