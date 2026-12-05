@@ -8,13 +8,14 @@ public final class MessageSession {
  private List<Item> items=new ArrayList<>();private int index=-1;
  public boolean active(){return !items.isEmpty();}
  public void clear(){items.clear();index=-1;}
- public static boolean sensitive(String s){return s!=null&&s.toLowerCase(Locale.ROOT).matches("(?s).*(\\botp\\b|one[ -]?time|verification|authentication|security code|login code|passcode|password|pin code|\\bpin\\b|cvv|ఓటీపీ|పాస్వర్డ్|\\b\\d{4,8}\\b).*");}
+ public static boolean sensitive(String s){return s!=null&&s.toLowerCase(Locale.ROOT).matches("(?s).*(\\botp\\b|one[ -]?time|verification|authentication|security code|login code|passcode|password|pin code|\\bpin\\b|cvv|ఓటీపీ|పాస్వర్డ్).*");}
  public int load(List<Item> input,String filter){
   clear();Set<String> seen=new HashSet<>();
   List<Item> sorted=new ArrayList<>(input);sorted.sort(Comparator.comparingLong((Item x)->x.time).reversed());
   for(Item x:sorted){if(items.size()>=20)break;if(!filter.isEmpty()&&!filter.equals(x.source))continue;if(x.body==null||x.body.trim().isEmpty())continue;String key=x.source+"\n"+x.sender+"\n"+x.body;if(seen.add(key))items.add(x);}
   return items.size();
  }
+ public String resumePrompt(){return index<0?"మెసేజ్‌లు చదవనా?":index+1<items.size()?"తర్వాతి మెసేజ్ చదవనా? మళ్ళీ చదవాలన్నా చెప్పండి.":"మళ్ళీ చదవాలా?";}
  public String next(){if(index+1>=items.size())return "ఇంకా మెసేజ్‌లు లేవు.";index++;return current();}
  public String previous(){if(index<=0)return "ఇదే మొదటి మెసేజ్.";index--;return current();}
  public String current(){

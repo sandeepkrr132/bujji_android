@@ -1,5 +1,5 @@
 plugins { id 'com.android.application' }
 android { namespace 'org.bujji.voice'; compileSdk 35
- defaultConfig { applicationId 'org.bujji.voice'; minSdk 26; targetSdk 34; versionCode 8; versionName '0.8-message-reader' }
+ defaultConfig { applicationId 'org.bujji.voice'; minSdk 26; targetSdk 34; versionCode 9; versionName '0.9-message-continuity' }
  compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
 }
