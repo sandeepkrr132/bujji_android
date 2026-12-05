@@ -1,0 +1,1 @@
+Experimental ML Kit on-device en-te translation (not IndicTrans2). Explicit Wi-Fi model download via caregiver settings. Translation enabled for current activity after download; original reading fallback on error/timeout. No generative summarization. Mixed-language translation quality and model availability need device verification.
