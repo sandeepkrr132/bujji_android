@@ -10,6 +10,7 @@ public final class MessageListener extends NotificationListenerService {
  @Override public void onListenerConnected(){instance=this;}
  @Override public void onListenerDisconnected(){if(instance==this)instance=null;}
  @Override public void onDestroy(){if(instance==this)instance=null;super.onDestroy();}
+ static List<String[]> missed(){MessageListener s=instance;if(s==null)throw new IllegalStateException();android.telecom.TelecomManager tm=(android.telecom.TelecomManager)s.getSystemService(TELECOM_SERVICE);String dialer=tm==null?null:tm.getDefaultDialerPackage();List<String[]> out=new ArrayList<>();StatusBarNotification[] active=s.getActiveNotifications();if(active==null)return out;Arrays.sort(active,Comparator.comparingLong(StatusBarNotification::getPostTime).reversed());for(StatusBarNotification sb:active){if(!sb.getPackageName().equals(dialer))continue;Notification n=sb.getNotification();if(n==null||n.extras==null||(n.flags&Notification.FLAG_GROUP_SUMMARY)!=0||!"missed_call".equals(n.category))continue;CharSequence t=n.extras.getCharSequence(Notification.EXTRA_TEXT);if(t!=null&&!t.toString().trim().isEmpty())out.add(new String[]{t.toString().trim()});}return out;}
  static boolean connected(){return instance!=null;}
  static List<MessageSession.Item> snapshot(boolean smsEnabled,boolean whatsappEnabled){
   MessageListener svc=instance;
