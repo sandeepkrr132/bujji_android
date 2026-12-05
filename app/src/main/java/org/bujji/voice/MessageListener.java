@@ -11,7 +11,7 @@ public final class MessageListener extends NotificationListenerService {
  @Override public void onListenerDisconnected(){if(instance==this)instance=null;}
  @Override public void onDestroy(){if(instance==this)instance=null;super.onDestroy();}
  static boolean connected(){return instance!=null;}
- static List<MessageSession.Item> snapshot(){
+ static List<MessageSession.Item> snapshot(boolean smsEnabled,boolean whatsappEnabled){
   MessageListener svc=instance;
   if(svc==null)throw new IllegalStateException("Notification listener disconnected");
   String sms=Telephony.Sms.getDefaultSmsPackage(svc);
@@ -21,7 +21,7 @@ public final class MessageListener extends NotificationListenerService {
   for(StatusBarNotification sb:active){
    String pkg=sb.getPackageName();
    String source=("com.whatsapp".equals(pkg)||"com.whatsapp.w4b".equals(pkg))?"whatsapp":pkg.equals(sms)?"sms":null;
-   if(source==null)continue;
+   if(source==null||("sms".equals(source)&&!smsEnabled)||("whatsapp".equals(source)&&!whatsappEnabled))continue;
    Notification n=sb.getNotification();
    if(n==null||(n.flags&Notification.FLAG_GROUP_SUMMARY)!=0||n.extras==null)continue;
    // Use only visible text from active notifications; never inspect app storage.

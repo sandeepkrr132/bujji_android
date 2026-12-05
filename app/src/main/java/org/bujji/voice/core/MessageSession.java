@@ -6,14 +6,14 @@ public final class MessageSession {
   public Item(String source,String sender,String body,long time){this(source,sender,body,time,false);}
   public Item(String source,String sender,String body,long time,boolean group){this.source=source;this.sender=sender;this.body=body;this.time=time;this.group=group;}
  }
- private List<Item> items=new ArrayList<>();private int index=-1;
+ private List<Item> items=new ArrayList<>();private int index=-1;private boolean includePromo=true;public void includePromotional(boolean enabled){includePromo=enabled;}
  public boolean active(){return !items.isEmpty();}
  public void clear(){items.clear();index=-1;}
  public static boolean sensitive(String s){return s!=null&&s.toLowerCase(Locale.ROOT).matches("(?s).*(\\botp\\b|one[ -]?time|verification|authentication|security code|login code|passcode|password|pin code|\\bpin\\b|cvv|ఓటీపీ|పాస్వర్డ్).*");}
  public int load(List<Item> input,String filter){
   clear();Set<String> seen=new HashSet<>();
   List<Item> sorted=new ArrayList<>(input);sorted.sort(Comparator.comparingInt((Item x)->priority(x)).thenComparing(Comparator.comparingLong((Item x)->x.time).reversed()));
-  for(Item x:sorted){if(items.size()>=20)break;if(!filter.isEmpty()&&!filter.equals(x.source))continue;if(x.body==null||x.body.trim().isEmpty())continue;String key=x.source+"\n"+x.sender+"\n"+x.body;if(seen.add(key))items.add(x);}
+  for(Item x:sorted){if(items.size()>=20)break;if(!filter.isEmpty()&&!filter.equals(x.source))continue;if(x.body==null||x.body.trim().isEmpty())continue;if(!includePromo&&promotional(x))continue;String key=x.source+"\n"+x.sender+"\n"+x.body;if(seen.add(key))items.add(x);}
   return items.size();
  }
  static int priority(Item x){return sensitive(x.sender+" "+x.body)?3:promotional(x)?2:x.group?1:0;}
