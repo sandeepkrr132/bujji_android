@@ -2,6 +2,16 @@ import org.bujji.voice.core.*;import java.util.*;
 public class CoreSmokeTest {
  static void check(boolean ok,String name){if(!ok)throw new AssertionError(name);}
  public static void main(String[] args){
+ String sample="Your appointment on Monday at 9 AM has been cancelled. Do not visit the clinic. We will contact you with a new date.";
+ org.bujji.voice.core.SmartSummary.Result sum=org.bujji.voice.core.SmartSummary.summarize(sample);
+ if(!sum.mode.equals("restricted_template")||!sum.text.contains("రద్దయింది")||!sum.text.contains("9"))throw new AssertionError("cancel summary");
+ if(!org.bujji.voice.core.SmartSummary.summarize(sample+" Bring ID.").mode.equals("original"))throw new AssertionError("extra instructions must remain");
+ if(!org.bujji.voice.core.SmartSummary.summarize("Your OTP is 123456").mode.equals("sensitive_skip"))throw new AssertionError("OTP");
+ for(String day:new String[]{"Monday","Friday","tomorrow"})for(String time:new String[]{"9 AM","10:30 AM","6 PM","12 AM","12 PM"}){
+ String msg="I will come home "+day+" at "+time+". Please have dinner ready.";
+ if(!org.bujji.voice.core.SmartSummary.summarize(msg).mode.equals("restricted_template"))throw new AssertionError(msg);
+ }
+
  if(java.util.Collections.disjoint(org.bujji.voice.core.RelationshipMeaning.keys("Mamaiya"),org.bujji.voice.core.RelationshipMeaning.keys(org.bujji.voice.core.IntentParser.parse("మామయ్యకి కాల్ చెయ్").query)))throw new AssertionError("Mamaiya Telugu command");
  if(java.util.Collections.disjoint(org.bujji.voice.core.RelationshipMeaning.keys("mother"),org.bujji.voice.core.RelationshipMeaning.keys("అమ్మ")))throw new AssertionError("Mother meaning");
  if(java.util.Collections.disjoint(org.bujji.voice.core.RelationshipMeaning.keys("Alludu"),org.bujji.voice.core.RelationshipMeaning.keys("son in law")))throw new AssertionError("Son in law meaning");

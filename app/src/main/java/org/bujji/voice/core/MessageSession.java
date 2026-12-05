@@ -6,7 +6,7 @@ public final class MessageSession {
   public Item(String source,String sender,String body,long time){this(source,sender,body,time,false);}
   public Item(String source,String sender,String body,long time,boolean group){this.source=source;this.sender=sender;this.body=body;this.time=time;this.group=group;}
  }
- private List<Item> items=new ArrayList<>();private int index=-1;private boolean includePromo=true;public void includePromotional(boolean enabled){includePromo=enabled;}
+ private List<Item> items=new ArrayList<>();private int index=-1;private boolean smartSummary=false;public void smartSummary(boolean enabled){smartSummary=enabled;}private boolean includePromo=true;public void includePromotional(boolean enabled){includePromo=enabled;}
  public boolean active(){return !items.isEmpty();}
  public void clear(){items.clear();index=-1;}
  public static boolean sensitive(String s){return s!=null&&s.toLowerCase(Locale.ROOT).matches("(?s).*(\\botp\\b|one[ -]?time|verification|authentication|security code|login code|passcode|password|pin code|\\bpin\\b|cvv|ఓటీపీ|పాస్వర్డ్).*");}
@@ -26,7 +26,7 @@ public final class MessageSession {
  public String current(){
   if(index<0||index>=items.size())return "చదవడానికి మెసేజ్ లేదు.";
   Item x=items.get(index);
-  String text=sensitive(x.sender+" "+x.body)?"సున్నితమైన సమాచారం ఉండవచ్చు. ఈ మెసేజ్ చదవడం లేదు.":(x.source.equals("whatsapp")?"వాట్సాప్. ":x.source.equals("sms")?"ఎస్ ఎం ఎస్. ":"")+x.sender+" నుంచి. "+x.body.substring(0,Math.min(1200,x.body.length()));
+  String text=sensitive(x.sender+" "+x.body)?"సున్నితమైన సమాచారం ఉండవచ్చు. ఈ మెసేజ్ చదవడం లేదు.":(x.source.equals("whatsapp")?"వాట్సాప్. ":x.source.equals("sms")?"ఎస్ ఎం ఎస్. ":"")+x.sender+" నుంచి. "+(smartSummary?SmartSummary.summarize(x.body).text:x.body.substring(0,Math.min(1200,x.body.length())));
   return text+(index+1<items.size()?" తర్వాతి మెసేజ్ చదవనా?":" ఇంకా మెసేజ్‌లు లేవు. మళ్ళీ చదవాలంటే చెప్పండి.");
  }
 }
