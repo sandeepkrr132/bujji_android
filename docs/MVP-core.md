@@ -3,3 +3,5 @@ Native Java core, independent from Android, adapted from original MVP command, p
 Acceptance: confirm one real consenting contact, verify outgoing call starts without pressing dialer button, then test denial, cancellation, duplicate contacts, unavailable service and dual-SIM behavior. No notification access restored.
 
 P0 listening cue: first prompt explains beep; each recognition session signals once on actual onReadyForSpeech callback (short tone and haptic); request all core permissions before greeting; conflicting contact alternatives use bounded retries; conflicting yes/no alternatives cannot trigger a call. Physical device timing, tone audibility, recognition accuracy and OS-provided duplicate sounds require testing. No change of speech provider.
+
+Listening cue revision: maximum relative ToneGenerator gain, 350 ms acknowledgement tone, 450 ms separation from spoken prompt before recognizer start, caregiver beep test, media volume buttons target media stream. System volume and audio routing remain under user control; on-device audibility and recognition interference require testing.
