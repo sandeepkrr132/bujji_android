@@ -1,7 +1,7 @@
 package org.bujji.voice.core;
 import java.util.*;
 public final class IntentParser {
- public enum Kind {CALL, READ, CHECK_MESSAGES, NEXT_MESSAGE, PREVIOUS_MESSAGE, REPEAT, STOP, YES, NO, UNKNOWN}
+ public enum Kind {CALL, READ, READ_SENDER, CHECK_MESSAGES, NEXT_MESSAGE, PREVIOUS_MESSAGE, REPEAT, STOP, YES, NO, UNKNOWN}
  public static final class Intent {public final Kind kind; public final String query; Intent(Kind k,String q){kind=k;query=q;}}
  public static String norm(String s){return java.text.Normalizer.normalize(s==null?"":s,java.text.Normalizer.Form.NFC).toLowerCase(Locale.ROOT).replaceAll("[\u200B-\u200D\uFEFF]","").replaceAll("[\\p{Punct}।॥“”‘’–—]"," ").trim().replaceAll("\\s+"," ");}
  static boolean one(String s,String... choices){return Arrays.asList(choices).contains(s);}
@@ -14,6 +14,8 @@ public final class IntentParser {
  if(one(s,"మళ్ళీ","మళ్లీ","మళ్ళీ చదువు","మళ్లీ చదువు","మళ్ళీ చెప్పు","repeat","read again","malli chaduvu"))return new Intent(Kind.REPEAT,"");
  if(one(s,"తర్వాతది","తరువాతది","తర్వాతది చదువు","తర్వాత మెసేజ్","నెక్స్ట్","next","next message","next one","tarvatadi"))return new Intent(Kind.NEXT_MESSAGE,"");
  if(one(s,"ముందుది","ముందుది చదువు","ముందు మెసేజ్","previous","previous message","prev"))return new Intent(Kind.PREVIOUS_MESSAGE,"");
+ java.util.regex.Matcher sender=java.util.regex.Pattern.compile("^(?:read\\s+(?:the\\s+)?messages?\\s+from\\s+(.+)|(.+?)\\s*(?:నుంచి|నుండి|యొక్క)?\\s*(?:మెసేజ్(?:లు)?|సందేశం)\\s*(?:చదువు|చదవండి|చెప్పు)|(.+?)\\s+message\\s+(?:chaduvu|cheppu|read))$").matcher(s);
+ if(sender.matches()){String name=sender.group(1)!=null?sender.group(1):sender.group(2)!=null?sender.group(2):sender.group(3);name=norm(name);if(!name.matches(".*(వాట్సాప్|వాట్సప్|whatsapp|sms|ఎస్ ఎం ఎస్|తర్వాత|ముందు|మళ్ళీ).*")&&!name.isEmpty())return new Intent(Kind.READ_SENDER,name);}
  String source=s.matches(".*(వాట్సాప్|వాట్సప్|వాట్సాపు|whatsapp|whats app).*")?"whatsapp":s.matches(".*(ఎస్ ఎం ఎస్|ఎస్ఎంఎస్|\\bsms\\b).*")?"sms":"";
  if(s.matches(".*(మెసేజ్|మెసేజ|సందేశ|\\bmessages?\\b|\\bsms\\b|వాట్సాప్|వాట్సప్|whatsapp).*")&&s.matches(".*(ఉందా|ఉన్నాయా|వచ్చిందా|వచ్చాయా|check|any|how many).*"))return new Intent(Kind.CHECK_MESSAGES,source);
  if(!source.isEmpty()||one(s,"చదువు","చదవండి","read","chaduvu"))return new Intent(Kind.READ,source);

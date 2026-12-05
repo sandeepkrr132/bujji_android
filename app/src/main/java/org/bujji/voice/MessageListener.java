@@ -28,7 +28,7 @@ public final class MessageListener extends NotificationListenerService {
    if(!Notification.CATEGORY_MESSAGE.equals(n.category)&&!n.extras.containsKey(Notification.EXTRA_MESSAGES))continue;
    CharSequence title=n.extras.getCharSequence(Notification.EXTRA_TITLE),body=n.extras.getCharSequence(Notification.EXTRA_TEXT);
    if(body==null||body.toString().trim().isEmpty())continue;
-   out.add(new MessageSession.Item(source,title==null?"":title.toString(),body.toString(),sb.getPostTime()));
+   boolean group=n.extras.getBoolean(Notification.EXTRA_IS_GROUP_CONVERSATION,false);String sender=title==null?"":title.toString();if(source.equals("whatsapp")&&sender.matches("(?s).*\\(\\d+ messages?\\).*:.*"))group=true;out.add(new MessageSession.Item(source,sender,body.toString(),sb.getPostTime(),group));
   }
   return out;
  }
