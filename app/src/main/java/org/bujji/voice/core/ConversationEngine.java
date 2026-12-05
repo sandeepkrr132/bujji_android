@@ -2,7 +2,7 @@ package org.bujji.voice.core;
 import java.util.*;
 public final class ConversationEngine {
  public enum State {COMMAND, CONTACT, CHOICE, CONFIRM}
- public enum Effect {SPEAK, DIAL, END}
+ public enum Effect {SPEAK, CALL, END}
  public static final class Reply {public final Effect effect;public final String text,number;Reply(Effect e,String t,String n){effect=e;text=t;number=n;}}
  public State state=State.COMMAND; private ContactMatcher.Entry selected;private List<ContactMatcher.Entry> choices=Collections.emptyList();private int attempts;private String lastMessage;
  public void reset(){state=State.COMMAND;selected=null;choices=Collections.emptyList();attempts=0;lastMessage=null;}
@@ -16,7 +16,7 @@ public final class ConversationEngine {
  public Reply accept(String raw,List<ContactMatcher.Entry> contacts,String message){
  IntentParser.Intent in=IntentParser.parse(raw);String s=IntentParser.norm(raw);
  if(in.kind==IntentParser.Kind.STOP||in.kind==IntentParser.Kind.NO)return end("సరే.");
- if(state==State.CONFIRM){if(in.kind==IntentParser.Kind.YES&&selected!=null){String n=selected.number;reset();return new Reply(Effect.DIAL,"ఫోన్ తెరుస్తున్నాను. కాల్ బటన్ నొక్కండి.",n);}if(in.kind==IntentParser.Kind.CALL&&!in.query.isEmpty()){selected=null;attempts=0;return lookup(in.query,contacts);}return retry();}
+ if(state==State.CONFIRM){if(in.kind==IntentParser.Kind.YES&&selected!=null){String n=selected.number;reset();return new Reply(Effect.CALL,"సరే, ఫోన్ చేస్తున్నాను.",n);}if(in.kind==IntentParser.Kind.CALL&&!in.query.isEmpty()){selected=null;attempts=0;return lookup(in.query,contacts);}return retry();}
  if(in.kind==IntentParser.Kind.CALL){attempts=0;return lookup(in.query,contacts);}
  if(in.kind==IntentParser.Kind.READ){state=State.COMMAND;attempts=0;lastMessage=message;return say(message==null?"చదవడానికి మెసేజ్ లేదు.":"మెసేజ్: "+message);}
  if(in.kind==IntentParser.Kind.REPEAT){attempts=0;return say(lastMessage==null?"మళ్ళీ చదవడానికి మెసేజ్ లేదు.":lastMessage);}
