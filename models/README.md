@@ -1,0 +1,1 @@
+Required hosting file: Bujji_Mini_AI_Model_Assets.zip (exact original v0.2 model archive). Upload it here on local-ai. The Android app checks both model sizes and SHA-256 hashes before loading. Download uses HTTPS and runs only when models are absent or unreadable, with manual retry/import. No personal data is uploaded. Hosting ZIP is not included in this commit.
