@@ -58,6 +58,6 @@ public final class IndicTokenizer {
   for(int id:tokens){if(id==eos||id==start||id==1||id==0)continue;if(id==unk||id<0||id>=target.length||target[id].isEmpty())return "";raw.append(target[id]);}
   String text=raw.toString().replace('\u2581',' ').trim();
   StringBuilder out=new StringBuilder();text.codePoints().forEach(c->out.append(letters.getOrDefault(c,new String(Character.toChars(c)))));
-  return out.toString().replaceAll("\\s+([.,!?;:])","$1").replaceAll("([([{])\\s+","$1").replaceAll("\\s+([)\\]}])","$1").trim();
+  return out.toString().replaceAll("\\s+([.,!?;:])","$1").replaceAll("([({\\[])\\s+","$1").replaceAll("\\s+([)\\]}])","$1").trim();
  }
 }
