@@ -11,9 +11,16 @@ final class ModelInstall {
  private static final String[] HASH={"eed3427b95d177628597473b79ab023357d01f93e639f7ab3b9f5bd4971fdfce","bd4a1475e1b3fc329c4537efaed6ab1043cae8a8eb5cd03d2002417f5853f767"};
  private static final int[] SIZES={633521,1366198};
  static MiniAi[] read(Context c)throws Exception{
+ // The shipped APK is the canonical model source. A stale imported file must not override it.
+ Exception bundledError;
+ try(InputStream in=c.getAssets().open("mini-ai-v02.zip")){return parse(in);}
+ catch(Exception e){bundledError=e;}
+ try(InputStream a=c.getAssets().open(NAMES[0]);InputStream b=c.getAssets().open(NAMES[1])){
+  return new MiniAi[]{new MiniAi(a),new MiniAi(b)};
+ }catch(Exception e){android.util.Log.w("BujjiAI","Separate bundled model read failed",e);}
  File f=new File(c.getFilesDir(),"mini-ai-v02.zip");
  if(f.exists()){try(InputStream in=new FileInputStream(f)){return parse(in);}}
- return new MiniAi[]{new MiniAi(c.getAssets().open(NAMES[0])),new MiniAi(c.getAssets().open(NAMES[1]))};
+ throw new IOException("Bundled model: "+bundledError.getClass().getSimpleName()+": "+bundledError.getMessage(),bundledError);
  }
  private static MiniAi[] parse(InputStream stream)throws Exception{
  byte[][] data=new byte[2][];int entries=0;

@@ -31,3 +31,13 @@ jobs:
         with:
           name: Bujji-APK
           path: app/build/outputs/apk/debug/app-debug.apk
+      - name: Export official APK signing tools for local release packaging
+        run: |
+          mkdir -p release-tools
+          cp "$ANDROID_HOME/build-tools/35.0.0/lib/apksigner.jar" release-tools/
+          cp "$ANDROID_HOME/build-tools/35.0.0/zipalign" release-tools/
+          cp "$ANDROID_HOME/build-tools/35.0.0/aapt" release-tools/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Android-release-tools
+          path: release-tools/
