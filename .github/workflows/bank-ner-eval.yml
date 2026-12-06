@@ -23,7 +23,11 @@ jobs:
           curl -fL --retry 2 --max-time 60 https://huggingface.co/nreimers/MiniLM-L6-H384-uncased/resolve/3276f0fac9d818781d7a1327b3ff818fc4e643c0/vocab.txt -o ner_eval/vocab.txt
       - name: Run actual NER inference
         run: python tests/evaluate_bank_ner.py
+      - name: Evaluate hybrid safety and extraction
+        run: python tests/evaluate_hybrid.py
       - uses: actions/upload-artifact@v4
         with:
           name: bank-ner-report
-          path: ner_eval/report.json
+          path: |
+            ner_eval/report.json
+            ner_eval/hybrid_report.json
