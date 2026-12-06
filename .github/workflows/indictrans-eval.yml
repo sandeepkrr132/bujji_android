@@ -14,7 +14,9 @@ jobs:
         with:
           python-version: '3.11'
       - name: Install inference dependencies
-        run: pip install --disable-pip-version-check "numpy<2" "onnxruntime>=1.20,<2" tokenizers huggingface-hub IndicTransToolkit
+        run: pip install --disable-pip-version-check "numpy<2" "onnxruntime>=1.20,<2" "transformers==4.51.3" "tokenizers==0.21.1" "huggingface-hub==0.30.2" "IndicTransToolkit==1.1.1"
+      - name: Verify toolkit import
+        run: python -c "from IndicTransToolkit import IndicProcessor; print('Toolkit import OK')"
       - name: Run 50 offline Telugu translation cases
         env:
           HF_HUB_DISABLE_XET: '1'
