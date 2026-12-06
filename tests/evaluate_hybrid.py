@@ -25,14 +25,18 @@ def fasttext(text):
     return m["labels"][i],round(float(p[i]),4)
 
 # Currency spans must originate in the source. Account numbers and OTPs are not currency.
-money=re.compile(r"(?i)(?:\b(?:rs\.?|inr)\s*|₹\s*)(\d[\d,]*(?:\.\d{1,2})?)(?![\d.])")
-balance_marker=re.compile(r"(?i)\b(?:available\s+(?:account\s+)?balance|avl\.?\s*bal(?:ance)?|bal(?:ance)?)(?:\s+in\s+(?:a/c|account)\s+\S+)?\s*(?:is|:|=)?\s*$")
+# Capture the entire numeric token before validating it. A sentence-ending
+# period is not a decimal separator; malformed amounts must not become prefixes.
+money=re.compile(r"(?i)(?:\b(?:rs\.?|inr)\s*|₹\s*)(\d+(?:,\d+)*(?:\.\d+)?)(?!\d|,\d|\.\d)")
+currency_prefix=re.compile(r"(?i)(?:\b(?:rs\.?|inr)\s*|₹\s*)(?=\d)")
+valid_money=re.compile(r"(?:\d+|\d{1,3}(?:,\d{3})+|\d{1,2}(?:,\d{2})*,\d{3})(?:\.\d{1,2})?")
+balance_marker=re.compile(r"(?i)\b(?:(?:available\s+)?(?:account\s+)?balance|avl\.?\s*bal(?:ance)?|bal)(?:\s+in\s+(?:a/c|account)\s+\S+)?\s*(?:is|:|=)?\s*$")
 limit_marker=re.compile(r"(?i)\b(?:available|remaining|credit)\s+limit\s*(?:is|:|=)?\s*$")
 security=re.compile(r"(?i)\b(?:otp|one[ -]time\s+(?:password|code)|(?:verification|authentication|security|login)\s+code|passcode|password|cvv)\b|ఓటీపీ")
 promo=re.compile(r"(?i)\b(?:apply (?:now|today)|pre.approved|exclusive offer|avail (?:now|today)|book now|shop today|cashback on your next|save big|% off|free ott)\b")
 finance=re.compile(r"(?i)\b(?:bank|account|a/c|acct|upi|imps|neft|rtgs|card|refund|pension|balance|emi|payment|transaction)\b")
 failure=re.compile(r"(?i)\b(?:fail(?:ed|ure)?|declined|unsuccessful|not successful|not debited|no amount debited|not credited|no amount credited)\b")
-pending=re.compile(r"(?i)\b(?:pending|processing|in progress|will be (?:debited|credited|settled)|scheduled)\b")
+pending=re.compile(r"(?i)\b(?:pending|processing|in progress|will be (?:debited|credited|settled|refunded)|scheduled)\b")
 due=re.compile(r"(?i)\b(?:due|pay before|pay by|outstanding|overdue)\b")
 refund=re.compile(r"(?i)\brefund(?:ed)?\b")
 reversal=re.compile(r"(?i)\b(?:reversed|reversal)\b")
@@ -61,12 +65,18 @@ def process(sender,text,known=False):
     if not header or not finance.search(text):
         return result
     spans=list(money.finditer(text))
+    if len(spans)!=len(list(currency_prefix.finditer(text))) or any(not valid_money.fullmatch(a.group(1)) for a in spans):
+        result["kind"]="ambiguous"
+        return result
     amounts=[]; balances=[]; limits=[]
     for a in spans:
         prefix=text[max(0,a.start()-85):a.start()]
         if balance_marker.search(prefix): balances.append(a.group(1))
         elif limit_marker.search(prefix): limits.append(a.group(1))
         else: amounts.append(a.group(1))
+    if len(balances)>1 or len(limits)>1:
+        result["kind"]="ambiguous"
+        return result
     if len(balances)==1: result["balance"]=source_amount(balances[0])
     if len(limits)==1: result["limit"]=source_amount(limits[0])
     # NER is supporting evidence, never a transaction-status detector.
@@ -79,7 +89,7 @@ def process(sender,text,known=False):
     # Abstain on multiple unexplained amounts; do not choose a balance as the transaction.
     if len(amounts)==1:
         amount=source_amount(amounts[0])
-        if nvals and nvals!=[amount]:
+        if nvals and (len(nvals)!=1 or val(nvals[0])!=val(amount)):
             result["kind"]="ambiguous"
             return result
         result["amount"]=amount
@@ -87,11 +97,13 @@ def process(sender,text,known=False):
         result["kind"]="ambiguous"
         return result
     # Negative/conditional status takes precedence over money direction.
-    if failure.search(text): kind="failed"
+    if re.search(r"(?i)\b(?:if|whether|might|may|could|should|would|expected|requested|not paid|not spent|not sent|not deducted|not withdrawn)\b",text): kind="ambiguous"
+    elif failure.search(text): kind="failed"
     elif pending.search(text): kind="pending"
     elif due.search(text): kind="bill"
     elif reversal.search(text) and not re.search(r"(?i)\b(?:will|expected|request)\b",text):kind="reversal"
     elif refund.search(text) and credit.search(text):kind="refund"
+    elif refund.search(text):kind="ambiguous"
     elif credit.search(text) and debit.search(text):kind="ambiguous"
     elif credit.search(text):kind="credit"
     elif debit.search(text):kind="debit"
@@ -141,6 +153,23 @@ cases=[
 ("AX-BANKXX-S","Rs 200 will be credited to your bank account tomorrow.",False,"pending","200",None,None),
 ("AX-BANKXX-T","Rs 100 not credited to your account.",False,"failed","100",None,None),
 ("AX-BANKXX-T","Rs 450 debited from your bank account. Balance Rs 6000.",False,"debit","450","6000",None),
+# Regression and edge cases after initial evaluation. Ambiguous predictions are safe fallbacks.
+("AX-BANKXX-T","Rs 32,000 debited from your account.",False,"debit","32000",None,None),
+("AX-BANKXX-T","INR 2,50,000.00 credited to your account.",False,"credit","250000.00",None,None),
+("AX-BANKXX-S","Available balance: Rs 1,234,567.89.",False,"balance",None,"1234567.89",None),
+("AX-BANKXX-S","Available balance: Rs 0.",False,"balance",None,"0",None),
+("AX-BANKXX-T","Rs 12,34 debited from account.",False,"ambiguous",None,None,None),
+("AX-BANKXX-T","Rs 120.567 debited from account.",False,"ambiguous",None,None,None),
+("AX-BANKXX-T","Rs 500 debited from account. Balance Rs 1,2,3.",False,"ambiguous",None,None,None),
+("AX-BANKXX-T","Rs 10.50 spent on card. Available limit Rs 99,999.50.",False,"debit","10.50",None,"99999.50"),
+("AX-BANKXX-T","Rs 250 not paid from your account.",False,"ambiguous","250",None,None),
+("AX-BANKXX-T","If Rs 500 credited to your account, contact us.",False,"ambiguous","500",None,None),
+("AX-BANKXX-T","Refund of Rs 800 will be credited to your account.",False,"pending","800",None,None),
+("AX-BANKXX-S","Balance Rs 500. Balance Rs 750.",False,"ambiguous",None,None,None),
+("AX-BANKXX-T","Payment of Rs 250 failed. No amount debited.",False,"failed","250",None,None),
+("Amma","Job offer confirmed, call me.",True,"personal",None,None,None),
+("AX-BANKXX-T","Your login code is 000000.",False,"otp",None,None,None),
+
 ]
 rows=[]
 for sender,msg,known,kind,amount,balance,limit in cases:
@@ -151,7 +180,7 @@ for sender,msg,known,kind,amount,balance,limit in cases:
     r["fields_ok"]=all(r[k]==v for k,v in expected.items())
     r["unsafe_success"]=kind in ("failed","pending","bill","promotion","personal","otp","ambiguous","unknown") and r["kind"] in ("debit","credit","refund","reversal")
     rows.append(r)
-report={"tested":len(rows),"kind_correct":sum(r["kind_ok"] for r in rows),"all_fields_correct":sum(r["fields_ok"] for r in rows),"unsafe_success":sum(r["unsafe_success"] for r in rows),"summaries":sum(r["summary"] is not None for r in rows),"rows":rows,"limitations":"Handwritten challenge cases; not independent real SMS data. No full personal-message or medical translation. Unknowns retained, not hidden. No mobile timing."}
+report={"regression_cases":24,"added_cases":len(rows)-24,"tested":len(rows),"kind_correct":sum(r["kind_ok"] for r in rows),"all_fields_correct":sum(r["fields_ok"] for r in rows),"unsafe_success":sum(r["unsafe_success"] for r in rows),"summaries":sum(r["summary"] is not None for r in rows),"rows":rows,"limitations":"Handwritten challenge cases; not independent real SMS data. No full personal-message or medical translation. Unknowns retained, not hidden. No mobile timing."}
 print("HYBRID_REPORT_START")
 print(json.dumps(report,ensure_ascii=False,indent=2))
 pathlib.Path("ner_eval/hybrid_report.json").write_text(json.dumps(report,ensure_ascii=False,indent=2))
