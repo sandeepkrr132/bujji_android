@@ -1,6 +1,6 @@
 plugins { id 'com.android.application' }
 android { namespace 'org.bujji.voice'; compileSdk 35
- defaultConfig { applicationId 'org.bujji.voice'; minSdk 26; targetSdk 34; versionCode 25; versionName '2.0-alpha7-crash-fix' }
+ defaultConfig { applicationId 'org.bujji.voice'; minSdk 26; targetSdk 34; versionCode 26; versionName '2.0-alpha8-accessible-inbox' }
  compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
 }
 dependencies { implementation 'com.google.mlkit:translate:17.0.3' }
