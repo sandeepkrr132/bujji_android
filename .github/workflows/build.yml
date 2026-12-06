@@ -19,6 +19,21 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Prepare pinned IndicTrans2 assets
+        env:
+          HF_HUB_DISABLE_XET: '1'
+        run: |
+          pip install --disable-pip-version-check "numpy<2" "transformers==4.51.3" "tokenizers==0.21.1" "huggingface-hub==0.30.2" "IndicTransToolkit==1.1.1"
+          python tests/prepare_indictrans_android.py
+      - name: Test native ONNX Java inference
+        run: |
+          curl -fL --retry 2 https://repo.maven.apache.org/maven2/com/microsoft/onnxruntime/onnxruntime/1.23.2/onnxruntime-1.23.2.jar -o /tmp/ort.jar
+          mkdir -p /tmp/native-tests
+          javac -encoding UTF-8 -cp /tmp/ort.jar -d /tmp/native-tests app/src/main/java/org/bujji/voice/core/*.java app/src/main/java/org/bujji/voice/IndicTransEngine.java tests/IndicNativeSmoke.java
+          java -Xmx3g -cp /tmp/native-tests:/tmp/ort.jar IndicNativeSmoke app/src/main/assets/indictrans
       - name: Test conversation core
         run: |
           mkdir -p /tmp/bujji-tests

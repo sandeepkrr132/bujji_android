@@ -4,6 +4,12 @@ public final class InboxUnderstanding {
  public enum Kind {PERSONAL,MEDICAL,BILL,FINANCIAL,GOVERNMENT,SERVICE,OTHER,PROMOTION,SECURITY}
  private static boolean has(String s,String p){return Pattern.compile(p,Pattern.CASE_INSENSITIVE).matcher(s).find();}
  private static final Pattern HEADER=Pattern.compile("[A-Z]{2}-[A-Z0-9]{3,12}(?:-([PSTG]))?",Pattern.CASE_INSENSITIVE);
+ public static String senderLabel(MessageSession.Item x){
+  if(x.known||!"sms".equals(x.source))return x.sender;
+  Matcher m=Pattern.compile("[A-Z]{2}-([A-Z0-9]{3,12})(?:-[PSTG])?",Pattern.CASE_INSENSITIVE).matcher(x.sender);
+  if(!m.matches())return "తెలియని పంపినవారు";
+  switch(m.group(1).toUpperCase(Locale.ROOT)){case "YASODA":return "యశోద హాస్పిటల్";case "HDFCBK":case "HDFCBN":return "హెచ్‌డీఎఫ్‌సీ బ్యాంకు";case "CBSSBI":return "స్టేట్ బ్యాంక్ ఆఫ్ ఇండియా";case "ACTFBN":return "ఏసీటీ ఇంటర్నెట్";case "ITDCPC":return "ఆదాయపు పన్ను విభాగం";default:return "తెలియని సంస్థ";}
+ }
  public static Kind kind(MessageSession.Item x){
   String s=x.body==null?"":x.body;
   if(MessageSession.sensitive(s))return Kind.SECURITY;
@@ -14,12 +20,13 @@ public final class InboxUnderstanding {
   boolean important=has(s,"\\b(cancelled|canceled|rescheduled|failed|overdue|due on|credited|debited|disconnected|suspended|blocked|urgent|emergency|fraud|unauthori[sz]ed)\\b");
   boolean ad=has(s,"\\b(apply now|apply today|pre.approved|exclusive offer|special offer|limited.time offer|book now|shop today|unlimited Wi.Fi|joining fee|discount|coupon|sale ends|avail now|free OTT|cashback on your next)\\b");
   if(!important&&ad&&"P".equalsIgnoreCase(suffix))return Kind.PROMOTION;
-  if(has(s,"\\b(hospital|clinic|doctor|appointment|medical|prescription|lab report|test report|medicines?)\\b"))return Kind.MEDICAL;
+  if(senderLabel(x).equals("యశోద హాస్పిటల్")||has(s,"\\b(hospital|clinic|doctor|appointment|medical|prescription|lab report|test report|medicines?)\\b"))return Kind.MEDICAL;
   if(has(s,"\\b(bill|emi|outstanding|due amount)\\b"))return Kind.BILL;
   if(has(s,"\\b(income tax|tax return|itr|aadhaar|passport|government|voter id)\\b")&&!"T".equalsIgnoreCase(suffix))return Kind.GOVERNMENT;
-  if(has(s,"\\b(bank|account|a/c|upi|imps|neft|card|refund|pension|balance|transaction|debited|credited)\\b"))return Kind.FINANCIAL;
+  if(senderLabel(x).contains("బ్యాంకు")||senderLabel(x).contains("బ్యాంక్")||has(s,"\\b(bank|account|a/c|upi|imps|neft|card|refund|pension|balance|transaction|debited|credited)\\b"))return Kind.FINANCIAL;
   if(has(s,"\\b(internet|broadband|electricity|water supply|ticket|parcel|delivery|order|plan|outage|train|flight)\\b"))return Kind.SERVICE;
   if("G".equalsIgnoreCase(suffix))return Kind.GOVERNMENT;
+  if("S".equalsIgnoreCase(suffix)||"T".equalsIgnoreCase(suffix))return Kind.SERVICE;
   return Kind.OTHER;
  }
  static int priority(MessageSession.Item x){Kind k=kind(x);return k==Kind.SECURITY?10:k==Kind.PROMOTION?9:k==Kind.PERSONAL?0:k==Kind.MEDICAL?1:k==Kind.BILL?2:k==Kind.FINANCIAL?3:k==Kind.GOVERNMENT?4:k==Kind.SERVICE?5:x.group?7:6;}
