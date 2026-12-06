@@ -1,0 +1,29 @@
+name: Evaluate banking NER
+on:
+  push:
+    branches: [bank-ner-evaluation]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  evaluate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install CPU inference packages
+        run: pip install --disable-pip-version-check onnxruntime==1.20.1 tokenizers==0.21.0 numpy==1.26.4
+      - name: Fetch original model and training vocabulary
+        run: |
+          mkdir -p ner_eval
+          curl -fL --retry 2 --max-time 120 https://github.com/allwin-antony/indian-bank-sms-ner/releases/download/v1.0.0/model_quantized.onnx -o ner_eval/model.onnx
+          curl -fL --retry 2 --max-time 60 https://huggingface.co/nreimers/MiniLM-L6-H384-uncased/resolve/3276f0fac9d818781d7a1327b3ff818fc4e643c0/vocab.txt -o ner_eval/vocab.txt
+      - name: Run actual NER inference
+        run: python tests/evaluate_bank_ner.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bank-ner-report
+          path: ner_eval/report.json
