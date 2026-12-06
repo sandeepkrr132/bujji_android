@@ -42,7 +42,7 @@ final class ModelInstall {
  File tmp=File.createTempFile("mini-ai-",".zip",c.getFilesDir());
  try{
  try(FileOutputStream out=new FileOutputStream(tmp)){byte[] b=new byte[8192];int n,total=0;while((n=in.read(b))!=-1){total+=n;if(total>2100000)throw new IOException("Invalid ZIP size");out.write(b,0,n);}out.getFD().sync();}
- MiniAi[] loaded;try(InputStream in=new FileInputStream(tmp)){loaded=parse(in);}
+ MiniAi[] loaded;try(InputStream verified=new FileInputStream(tmp)){loaded=parse(verified);}
  File dest=new File(c.getFilesDir(),"mini-ai-v02.zip");if(!tmp.renameTo(dest))throw new IOException("Cannot save model");
  return loaded;
  }finally{tmp.delete();}
