@@ -109,29 +109,31 @@ cases=[
 ]
 def digits(s):
     return sorted(re.findall(r"\d+(?:[,.:\-/]\d+)*",s))
-rows=[]
-for i,(cat,s) in enumerate(cases,1):
-    n=normalize(s)
-    outputs={}
-    for mode,txt in [("raw",s),("normalized",n)]:
-        if mode=="normalized" and n==s:
-            outputs[mode]={**outputs["raw"],"reused":True}
-            continue
-        t=time.perf_counter()
-        try:
-            out,eos=translate(txt)
-            outputs[mode]={"text":out,"ms":round((time.perf_counter()-t)*1000,2),"eos":eos,"telugu_script":bool(re.search(r"[\u0c00-\u0c7f]",out)),"digit_strings_exact":digits(txt)==digits(out)}
-        except Exception as e:
-            outputs[mode]={"error":str(e)[:300]}
-    row={"id":i,"category":cat,"input":s,"normalized":n,"outputs":outputs}
-    rows.append(row)
-    print("TRANSLATION_CASE "+json.dumps(row,ensure_ascii=False),flush=True)
-metrics={}
-for mode in ["raw","normalized"]:
-    results=[r["outputs"][mode] for r in rows]
-    numeric=[r["outputs"][mode] for r in rows if digits(r["input"])]
-    timings=[x["ms"] for x in results if "ms" in x and not x.get("reused")]
-    metrics[mode]={"completed":sum("text" in x for x in results),"telugu_script":sum(x.get("telugu_script",False) for x in results),"finished_eos":sum(x.get("eos",False) for x in results),"literal_digit_match":sum(x.get("digit_strings_exact",False) for x in numeric),"numeric_cases":len(numeric),"median_ms":statistics.median(timings) if timings else None}
-report={"repo":repo,"revision":revision,"bytes":size,"cases":len(rows),"metrics":metrics,"rows":rows,"limitations":"Literal digit matching is not semantic accuracy; Telugu number words may be correct. All cases are anonymized examples or handwritten challenges. CPU runner, not Android. Translation, not summarization. Requires human review of direction, negation, dates and complete meaning."}
-pathlib.Path("indictrans-report.json").write_text(json.dumps(report,ensure_ascii=False,indent=2))
-print("TRANSLATION_METRICS "+json.dumps({k:v for k,v in report.items() if k!="rows"},ensure_ascii=False),flush=True)
+if __name__=="__main__":
+    rows=[]
+    for i,(cat,s) in enumerate(cases,1):
+        n=normalize(s)
+        outputs={}
+        for mode,txt in [("raw",s),("normalized",n)]:
+            if mode=="normalized" and n==s:
+                outputs[mode]={**outputs["raw"],"reused":True}
+                continue
+            t=time.perf_counter()
+            try:
+                out,eos=translate(txt)
+                outputs[mode]={"text":out,"ms":round((time.perf_counter()-t)*1000,2),"eos":eos,"telugu_script":bool(re.search(r"[\u0c00-\u0c7f]",out)),"digit_strings_exact":digits(txt)==digits(out)}
+            except Exception as e:
+                outputs[mode]={"error":str(e)[:300]}
+        row={"id":i,"category":cat,"input":s,"normalized":n,"outputs":outputs}
+        rows.append(row)
+        print("TRANSLATION_CASE "+json.dumps(row,ensure_ascii=False),flush=True)
+    metrics={}
+    for mode in ["raw","normalized"]:
+        results=[r["outputs"][mode] for r in rows]
+        numeric=[r["outputs"][mode] for r in rows if digits(r["input"])]
+        timings=[x["ms"] for x in results if "ms" in x and not x.get("reused")]
+        metrics[mode]={"completed":sum("text" in x for x in results),"telugu_script":sum(x.get("telugu_script",False) for x in results),"finished_eos":sum(x.get("eos",False) for x in results),"literal_digit_match":sum(x.get("digit_strings_exact",False) for x in numeric),"numeric_cases":len(numeric),"median_ms":statistics.median(timings) if timings else None}
+    report={"repo":repo,"revision":revision,"bytes":size,"cases":len(rows),"metrics":metrics,"rows":rows,"limitations":"Literal digit matching is not semantic accuracy; Telugu number words may be correct. All cases are anonymized examples or handwritten challenges. CPU runner, not Android. Translation, not summarization. Requires human review of direction, negation, dates and complete meaning."}
+    pathlib.Path("indictrans-report.json").write_text(json.dumps(report,ensure_ascii=False,indent=2))
+    print("TRANSLATION_METRICS "+json.dumps({k:v for k,v in report.items() if k!="rows"},ensure_ascii=False),flush=True)
+    
