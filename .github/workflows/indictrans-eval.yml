@@ -1,0 +1,27 @@
+name: Evaluate IndicTrans2 Telugu
+on:
+  push:
+    branches: [indictrans-evaluation]
+permissions:
+  contents: read
+jobs:
+  evaluate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install inference dependencies
+        run: pip install --disable-pip-version-check "numpy<2" "onnxruntime>=1.20,<2" tokenizers huggingface-hub IndicTransToolkit
+      - name: Run 50 offline Telugu translation cases
+        env:
+          HF_HUB_DISABLE_XET: '1'
+          OMP_NUM_THREADS: '2'
+        run: python tests/evaluate_indictrans.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: indictrans-report
+          path: indictrans-report.json

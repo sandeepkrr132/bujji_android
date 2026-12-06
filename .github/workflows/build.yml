@@ -1,6 +1,7 @@
 name: Build Bujji APK
 on:
   push:
+    branches-ignore: [indictrans-evaluation]
   workflow_dispatch:
 permissions:
   contents: read
