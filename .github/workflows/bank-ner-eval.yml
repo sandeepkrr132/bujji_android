@@ -25,9 +25,12 @@ jobs:
         run: python tests/evaluate_bank_ner.py
       - name: Evaluate hybrid safety and extraction
         run: python tests/evaluate_hybrid.py
+      - name: Evaluate accessible inbox routing and Telugu summaries
+        run: python tests/evaluate_inbox.py
       - uses: actions/upload-artifact@v4
         with:
           name: bank-ner-report
           path: |
             ner_eval/report.json
             ner_eval/hybrid_report.json
+            ner_eval/inbox_report.json
