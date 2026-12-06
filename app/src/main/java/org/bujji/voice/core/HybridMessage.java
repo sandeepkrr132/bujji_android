@@ -22,8 +22,17 @@ public final class HybridMessage {
   for(String[] r:rules)if(s.matches("(?i)"+r[0]))return r[1];return null;
  }
  private static List<String> nums(String s){ArrayList<String> a=new ArrayList<>();Matcher m=Pattern.compile("\\d+(?:[.:/-]\\d+)*").matcher(s.replaceAll("(?<=\\d),(?=\\s*\\d)",""));while(m.find())a.add(m.group());Collections.sort(a);return a;}
+ private static boolean sameNumbers(String s,String t,boolean banking){
+  List<String> a=nums(s);if(a.equals(nums(t)))return true;
+  // For nonfinancial short numeric durations only, accept isolated Telugu number words.
+  // Never accept missing or substituted financial amounts through this relaxation.
+  if(banking||a.isEmpty()||!has(s,"\\b\\d+\\s+(?:minutes?|hours?|days?|seconds?)\\b"))return false;
+  String[] w={"సున్నా","ఒకటి","రెండు","మూడు","నాలుగు","ఐదు","ఆరు","ఏడు","ఎనిమిది","తొమ్మిది","పది"};
+  for(int i=0;i<w.length;i++)t=t.replaceAll("(?<![\\p{L}\\p{M}])"+w[i]+"(?=\\s+(?:నిమిష|గంట|రోజు|రోజుల|సెకను|సెకన్ల))",Integer.toString(i));
+  return a.equals(nums(t));
+ }
  public static boolean validate(String s,String t,boolean banking){
-  if(t==null||!has(t,"[ఀ-౿]")||!nums(s).equals(nums(t))||has(t,"<unk>|<\\s*(?:ID|NUM|URL|EMAIL)"))return false;
+  if(t==null||!has(t,"[ఀ-౿]")||!sameNumbers(s,t,banking)||has(t,"<unk>|<\\s*(?:ID|NUM|URL|EMAIL)"))return false;
   if(has(s,"\\b(?:not|no|never|cannot|can't|don't|won't|haven't|hasn't|isn't|wasn't|cancelled|canceled|failed|declined)\\b")&&!has(t,"లేదు|లేను|లేరు|రాను|రాలే|కాదు|కాలేదు|వద్దు|వద్దని|కండి|కూడదు|విఫల|రద్దు|బడలేదు|తీసుకోక|చేయను|పంపను|పంపలేను|ఇవ్వను|చేయకపోతే|చేయనట్లయితే|పంపబోను"))return false;
   if(has(s,"\\btomorrow\\b")&&!has(t,"రేప"))return false;
   if(has(s,"\\btoday\\b")&&!has(t,"ఈ రోజు|ఈరోజు|నేడు"))return false;

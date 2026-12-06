@@ -172,7 +172,7 @@ public class MainActivity extends Activity {
  if(messages.active()&&(in.kind==IntentParser.Kind.STOP||in.kind==IntentParser.Kind.NO)){messages.clear();return false;}
  if(messages.active()&&(in.kind==IntentParser.Kind.YES||in.kind==IntentParser.Kind.NEXT_MESSAGE||in.kind==IntentParser.Kind.PREVIOUS_MESSAGE||in.kind==IntentParser.Kind.REPEAT||(in.kind==IntentParser.Kind.READ&&in.query.isEmpty()))){
  if((!messageAccess()||!MessageListener.connected())&&!granted("android.permission.READ_SMS")){messages.clear();speak("మెసేజ్ అనుమతి అందుబాటులో లేదు.",this::stop);return true;}
- messageRetries=0;String text=in.kind==IntentParser.Kind.REPEAT?messages.current():in.kind==IntentParser.Kind.PREVIOUS_MESSAGE?messages.previous():messages.next();MessageSession.Item selected=messages.selected();if(messages.usesSmartSummary()&&selected!=null&&!MessageSession.sensitive(selected.body)&&text.startsWith("చదవడానికి మెసేజ్ లేదు.")==false&&!text.equals("ఇంకా మెసేజ్‌లు లేవు.")&&!text.equals("ఇదే మొదటి మెసేజ్.")){readHybrid(selected,text);}else messageSpeak(text);return true;
+ messageRetries=0;String text=in.kind==IntentParser.Kind.REPEAT?messages.current():in.kind==IntentParser.Kind.PREVIOUS_MESSAGE?messages.previous():messages.next();MessageSession.Item selected=messages.selected();if(messages.usesSmartSummary()&&selected!=null&&!MessageSession.sensitive(selected.sender+" "+selected.body)&&text.startsWith("చదవడానికి మెసేజ్ లేదు.")==false&&!text.equals("ఇంకా మెసేజ్‌లు లేవు.")&&!text.equals("ఇదే మొదటి మెసేజ్.")){readHybrid(selected,text);}else messageSpeak(text);return true;
  }
  if(in.kind!=IntentParser.Kind.READ&&in.kind!=IntentParser.Kind.CHECK_MESSAGES&&in.kind!=IntentParser.Kind.READ_SENDER)return false;
  if(!messageAccess()||!MessageListener.connected()){
