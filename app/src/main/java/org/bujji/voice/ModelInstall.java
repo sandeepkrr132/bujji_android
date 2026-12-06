@@ -1,0 +1,41 @@
+package org.bujji.voice;
+import android.content.Context;
+import android.net.Uri;
+import java.io.*;
+import java.security.MessageDigest;
+import java.util.*;
+import java.util.zip.*;
+import org.bujji.voice.core.MiniAi;
+final class ModelInstall {
+ private static final String[] NAMES={"command.bma","sms.bma"};
+ private static final String[] HASH={"eed3427b95d177628597473b79ab023357d01f93e639f7ab3b9f5bd4971fdfce","bd4a1475e1b3fc329c4537efaed6ab1043cae8a8eb5cd03d2002417f5853f767"};
+ private static final int[] SIZES={633521,1366198};
+ static MiniAi[] read(Context c)throws Exception{
+ File f=new File(c.getFilesDir(),"mini-ai-v02.zip");
+ if(f.exists()){try(InputStream in=new FileInputStream(f)){return parse(in);}}
+ return new MiniAi[]{new MiniAi(c.getAssets().open(NAMES[0])),new MiniAi(c.getAssets().open(NAMES[1]))};
+ }
+ private static MiniAi[] parse(InputStream stream)throws Exception{
+ byte[][] data=new byte[2][];int entries=0;
+ try(ZipInputStream z=new ZipInputStream(stream)){ZipEntry e;while((e=z.getNextEntry())!=null){
+ if(++entries>16)throw new IOException("Too many entries");
+ int i=Arrays.asList(NAMES).indexOf(e.getName());
+ if(i<0||e.isDirectory()||data[i]!=null)throw new IOException("Unexpected entry");
+ ByteArrayOutputStream out=new ByteArrayOutputStream(SIZES[i]);byte[] b=new byte[8192];int n;
+ while((n=z.read(b))!=-1){if(out.size()+n>SIZES[i])throw new IOException("Invalid size");out.write(b,0,n);}
+ data[i]=out.toByteArray();if(data[i].length!=SIZES[i])throw new IOException("Invalid size");
+ byte[] digest=MessageDigest.getInstance("SHA-256").digest(data[i]);StringBuilder hex=new StringBuilder();for(byte v:digest)hex.append(String.format(Locale.ROOT,"%02x",v&255));if(!HASH[i].equals(hex.toString()))throw new IOException("Model hash mismatch");
+ }}
+ if(data[0]==null||data[1]==null)throw new IOException("Both models required");
+ return new MiniAi[]{new MiniAi(new ByteArrayInputStream(data[0])),new MiniAi(new ByteArrayInputStream(data[1]))};
+ }
+ static MiniAi[] install(Context c,Uri uri)throws Exception{
+ File tmp=File.createTempFile("mini-ai-",".zip",c.getFilesDir());
+ try{
+ try(InputStream in=c.getContentResolver().openInputStream(uri);FileOutputStream out=new FileOutputStream(tmp)){if(in==null)throw new IOException("File unavailable");byte[] b=new byte[8192];int n,total=0;while((n=in.read(b))!=-1){total+=n;if(total>2100000)throw new IOException("Invalid ZIP size");out.write(b,0,n);}out.getFD().sync();}
+ MiniAi[] loaded;try(InputStream in=new FileInputStream(tmp)){loaded=parse(in);}
+ File dest=new File(c.getFilesDir(),"mini-ai-v02.zip");if(!tmp.renameTo(dest))throw new IOException("Cannot save model");
+ return loaded;
+ }finally{tmp.delete();}
+ }
+}
