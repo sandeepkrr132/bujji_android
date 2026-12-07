@@ -9,18 +9,14 @@ public final class ConversationEngine {
  private Reply say(String t){return new Reply(Effect.SPEAK,t,null);}
  private Reply end(String t){reset();return new Reply(Effect.END,t,null);}
  public Reply begin(){reset();return say("నమస్కారం, నేను బుజ్జిని. ఫోన్ చేయాలా, మెసేజ్ చదవాలా? బీప్ వచ్చిన తర్వాత మాట్లాడండి.");}
- private Reply askContact(){state=State.CONTACT;return say("ఎవరికి ఫోన్ చేయాలి?");}
+ private Reply askContact(){state=State.CONTACT;return say("ఎవరికి కాల్ చేయాలి?");}
  private Reply confirm(ContactMatcher.Entry e){selected=e;state=State.CONFIRM;attempts=0;return say(e.spokenLabel()+" కి ఫోన్ చేయాలా? అవును లేదా వద్దు చెప్పండి.");}
- public Reply confirmSmsCallback(MessageSession.Callback callback){
-  reset();
-  if(callback==null)return askContact();
-  return confirm(new ContactMatcher.Entry("sms-callback",callback.name,callback.number,"",null));
- }
- private Reply lookup(String q,List<ContactMatcher.Entry> contacts){if(q.isEmpty())return askContact();List<ContactMatcher.Entry> found=ContactMatcher.find(q,contacts);if(found.isEmpty())for(SpokenSender.Match m:SpokenSender.find(Collections.singletonList(q),contacts))found.add(m.contact);if(found.isEmpty()){state=State.CONTACT;return say("ఆ పేరు దొరకలేదు. మరో పేరు చెప్పండి.");}if(found.size()==1)return confirm(found.get(0));if(found.size()>3){state=State.CONTACT;return say("చాలా పేర్లు ఉన్నాయి. పూర్తి పేరు చెప్పండి.");}choices=found;state=State.CHOICE;StringBuilder s=new StringBuilder("ఎవరికి ఫోన్ చేయాలి? ");String[] ord={"మొదటిది","రెండోది","మూడోది"};for(int i=0;i<found.size();i++)s.append(ord[i]).append(" ").append(found.get(i).spokenLabel()).append(". ");return say(s+(found.size()==2?"మొదటిది లేదా రెండోది చెప్పండి.":"మొదటిది, రెండోది లేదా మూడోది చెప్పండి."));}
- public Reply retry(){if(++attempts>=2)return end("స్పష్టంగా వినిపించలేదు. అవసరమైతే మళ్ళీ నొక్కండి.");switch(state){case CONTACT:return say("ఎవరికి ఫోన్ చేయాలి? పేరు చెప్పండి.");case CHOICE:return say(choices.size()==2?"మొదటిది లేదా రెండోది చెప్పండి.":"మొదటిది, రెండోది లేదా మూడోది చెప్పండి.");case CONFIRM:return say("అవునా, వద్దా?");default:return say("ఫోన్ చేయాలా, మెసేజ్ చదవాలా?");}}
+ private Reply lookup(String q,List<ContactMatcher.Entry> contacts){if(q.isEmpty())return askContact();List<ContactMatcher.Entry> found=ContactMatcher.find(q,contacts);if(found.isEmpty())for(SpokenSender.Match m:SpokenSender.find(Collections.singletonList(q),contacts))found.add(m.contact);if(found.isEmpty()){state=State.CONTACT;return say("ఆ పేరు దొరకలేదు. మరో పేరు చెప్పండి.");}if(found.size()==1)return confirm(found.get(0));if(found.size()>3){state=State.CONTACT;return say("చాలా పేర్లు ఉన్నాయి. పూర్తి పేరు చెప్పండి.");}choices=found;state=State.CHOICE;StringBuilder s=new StringBuilder("ఎవరికి కాల్ చేయాలి? ");String[] ord={"మొదటిది","రెండోది","మూడోది"};for(int i=0;i<found.size();i++)s.append(ord[i]).append(" ").append(found.get(i).spokenLabel()).append(". ");return say(s+(found.size()==2?"మొదటిది లేదా రెండోది చెప్పండి.":"మొదటిది, రెండోది లేదా మూడోది చెప్పండి."));}
+ public Reply retry(){if(++attempts>=2)return end("స్పష్టంగా వినిపించలేదు. అవసరమైతే మళ్ళీ నొక్కండి.");switch(state){case CONTACT:return say("ఎవరికి కాల్ చేయాలి? పేరు చెప్పండి.");case CHOICE:return say(choices.size()==2?"మొదటిది లేదా రెండోది చెప్పండి.":"మొదటిది, రెండోది లేదా మూడోది చెప్పండి.");case CONFIRM:return say("అవునా, వద్దా?");default:return say("ఫోన్ చేయాలా, మెసేజ్ చదవాలా?");}}
  public Reply accept(String raw,List<ContactMatcher.Entry> contacts,String message){
  IntentParser.Intent in=IntentParser.parse(raw);String s=IntentParser.norm(raw);
  if(in.kind==IntentParser.Kind.STOP||in.kind==IntentParser.Kind.NO)return end("సరే.");
+ if(in.kind==IntentParser.Kind.CALL&&in.query.isEmpty()){reset();return askContact();}
  if(state==State.CONFIRM){if(in.kind==IntentParser.Kind.YES&&selected!=null){String n=selected.number;reset();return new Reply(Effect.CALL,"సరే, ఫోన్ చేస్తున్నాను.",n);}if(in.kind==IntentParser.Kind.CALL&&!in.query.isEmpty()){selected=null;attempts=0;return lookup(in.query,contacts);}return retry();}
  if(in.kind==IntentParser.Kind.CALL){attempts=0;return lookup(in.query,contacts);}
  if(in.kind==IntentParser.Kind.READ){state=State.COMMAND;attempts=0;lastMessage=message;return say(message==null?"చదవడానికి మెసేజ్ లేదు.":"మెసేజ్: "+message);}

@@ -94,26 +94,23 @@ public class CoreSmokeTest {
  MessageSession callSession=new MessageSession();
  callSession.load(Arrays.asList(new MessageSession.Item("sms","Example Sender","First test note",2),
   new MessageSession.Item("sms","Example Sender","Second test note",1)),"sms");
- callSession.bindNamedSmsSender("Example Sender","7000003001");
- check(callSession.callbackFor(IntentParser.parse("call cheyi"))==null,"unread session does not yield a callback");
- callSession.next();callSession.next();
- MessageSession.Callback callTarget=callSession.callbackFor(IntentParser.parse("call cheyi"));
- check(callTarget!=null&&callTarget.number.equals("7000003001"),"after two SMS bare call targets verified sender");
- check(callSession.callbackFor(IntentParser.parse("కాల్ చే"))!=null,"clipped bare call does not turn its suffix into a name");
- check(callSession.callbackFor(IntentParser.parse("Call Alex"))==null,"named call does not use the SMS sender");
- ConversationEngine callEngine=new ConversationEngine();
- ConversationEngine.Reply callPrompt=callEngine.confirmSmsCallback(callTarget);
- check(callPrompt.effect==ConversationEngine.Effect.SPEAK&&callPrompt.text.contains("Example Sender"),"bare call only asks for confirmation");
- check(callEngine.accept("yes but wait",Collections.emptyList(),null).effect!=ConversationEngine.Effect.CALL,"ambiguous reply does not dial");
- check(callEngine.accept("no",Collections.emptyList(),null).effect==ConversationEngine.Effect.END,"cancelled callback does not dial");
- callEngine.confirmSmsCallback(callTarget);
- ConversationEngine.Reply approvedCallback=callEngine.accept("అవును",Collections.emptyList(),null);
- check(approvedCallback.effect==ConversationEngine.Effect.CALL&&approvedCallback.number.equals("7000003001"),"explicit confirmation alone returns call effect");
- callSession.clear();
- check(callSession.callbackFor(IntentParser.parse("call cheyi"))==null,"callback is cleared with the session");
- callSession.load(Arrays.asList(new MessageSession.Item("whatsapp","Example Sender","Chat test note",2)),"");
- callSession.bindNamedSmsSender("Example Sender","7000003001");callSession.next();
- check(callSession.callbackFor(IntentParser.parse("call"))==null,"notification chat does not become a telephone callback");
+ check(callSession.next().contains("First test note")&&callSession.next().contains("Second test note"),"read two SMS before calling");
+ List<ContactMatcher.Entry> callContacts=Arrays.asList(
+  new ContactMatcher.Entry("demo-sms","Example Sender","7000003001","",null),
+  new ContactMatcher.Entry("demo-other","Demo Recipient","7000003002","",null));
+ ConversationEngine callEngine=new ConversationEngine();callEngine.begin();
+ ConversationEngine.Reply askWho=callEngine.accept("call cheyi",callContacts,null);
+ check(askWho.effect==ConversationEngine.Effect.SPEAK&&askWho.text.equals("ఎవరికి కాల్ చేయాలి?")&&callEngine.state==ConversationEngine.State.CONTACT,
+  "bare call asks for a name instead of using the sender");
+ check(callEngine.accept("yes",callContacts,null).effect!=ConversationEngine.Effect.CALL,"no number chosen before user names a contact");
+ callEngine.begin();
+ check(callEngine.accept("కాల్ చే",callContacts,null).text.equals("ఎవరికి కాల్ చేయాలి?"),"clipped bare command asks who too");
+ ConversationEngine.Reply confirmNamed=callEngine.accept("Demo Recipient",callContacts,null);
+ check(confirmNamed.effect==ConversationEngine.Effect.SPEAK&&confirmNamed.text.contains("Demo Recipient")&&callEngine.state==ConversationEngine.State.CONFIRM,"confirm the contact named by the user");
+ ConversationEngine.Reply approved=callEngine.accept("అవును",callContacts,null);
+ check(approved.effect==ConversationEngine.Effect.CALL&&approved.number.equals("7000003002"),"dial only the separately confirmed contact");
+ callEngine.accept("call Demo Recipient",callContacts,null);
+ check(callEngine.accept("call cheyi",callContacts,null).text.equals("ఎవరికి కాల్ చేయాలి?"),"new bare call discards previous pending recipient");
  ConversationEngine fuzzyCall=new ConversationEngine();fuzzyCall.begin();
  check(fuzzyCall.accept("నిఖిల్ ఎస్న్యూ కి కాల్ చేయి",joinedFull,null).effect==ConversationEngine.Effect.SPEAK&&fuzzyCall.state==ConversationEngine.State.CONFIRM,"fuzzy full name can suggest a call target but must wait for consent");
  check(OfflineSpeechTiming.quietTailMillis(600,100)==800,"keep early pauses between name parts");
