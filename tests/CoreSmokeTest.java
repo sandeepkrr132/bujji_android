@@ -77,6 +77,23 @@ public class CoreSmokeTest {
  check(!SpokenSender.find(Collections.singletonList("Neha Roy"),similar).get(0).needsConfirmation,"exact name still takes priority");
  check(SpokenSender.find(Collections.singletonList("Neha Jones"),similar).isEmpty(),"unrelated English surname is not guessed");
  check(ContactMatcher.find("మీరాషా",similar).isEmpty(),"sender-only fuzzy logic does not change calling");
+ List<ContactMatcher.Entry> joinedFull=Arrays.asList(
+  new ContactMatcher.Entry("f1","Nikhil Ace New","7000000011","",null),
+  new ContactMatcher.Entry("f2","Team Nikhil","7000000012","",null),
+  new ContactMatcher.Entry("f3","Coach Nikhil","7000000013","",null),
+  new ContactMatcher.Entry("f4","Ravi Rose New","7000000014","",null),
+  new ContactMatcher.Entry("f5","Ravi Office","7000000015","",null));
+ List<SpokenSender.Request> fullRequest=SpokenSender.requests("నిఖిల్ ఎస్న్యూ మెసేజ్ చదువు",Collections.emptyList());
+ check(fullRequest.size()==1&&fullRequest.get(0).readNow,"joined full name stays a named SMS");
+ List<SpokenSender.Match> fullMatches=SpokenSender.find(Collections.singletonList(fullRequest.get(0).query.person),joinedFull);
+ check(fullMatches.size()==1&&fullMatches.get(0).contact.name.equals("Nikhil Ace New")&&fullMatches.get(0).needsConfirmation,"most likely full contact suggested before first-name matches");
+ List<SpokenSender.Match> secondFull=SpokenSender.find(Collections.singletonList("రవి రోజ్న్యూ"),joinedFull);
+ check(secondFull.size()==1&&secondFull.get(0).contact.name.equals("Ravi Rose New")&&secondFull.get(0).needsConfirmation,"phonetic spelling rules generalize beyond the reported contact");
+ check(SpokenSender.find(Collections.singletonList("నిఖిల్"),joinedFull).size()==3,"first-name-only input still asks");
+ check(!SpokenSender.find(Collections.singletonList("Nikhil Ace New"),joinedFull).get(0).needsConfirmation,"exact typed full name stays immediate");
+ check(OfflineSpeechTiming.quietTailMillis(600,100)==800,"keep early pauses between name parts");
+ check(OfflineSpeechTiming.quietTailMillis(2200,100)==800,"isolated noise does not speed up endpoint");
+ check(OfflineSpeechTiming.quietTailMillis(2200,1100)==650,"shorten quiet tail after a full phrase");
  check(SpokenSender.recognitionLocale(false).equals("te-IN")&&SpokenSender.recognitionLocale(true).equals("en-IN"),"English only for name retry");
  check(SpokenSender.englishNameRequest("ఇంగ్లీష్")&&SpokenSender.englishNameRequest("English name")&&!SpokenSender.englishNameRequest("Nikhil"),"explicit language handoff");
  check(SpokenSender.find(Arrays.asList("Ravi","Nikhil Ace New"),people,false).get(0).contact.name.equals("Nikhil Ace New"),"full alternate outranks short names without hiding ambiguity");

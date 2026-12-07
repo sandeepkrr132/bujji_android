@@ -98,8 +98,9 @@ public final class SpokenSender {
    boolean nearby=false;
    if(compact.length()>=6){
     for(ContactMatcher.Entry c:contacts){
-     if(nearName(compact,telugu,c.name)){add(hits,c,true,0);nearby=true;}
-     else for(String alias:c.aliases)if(nearName(compact,telugu,alias)){add(hits,c,true,0);nearby=true;break;}
+     int rank=nearNameRank(compact,telugu,c.name);
+     for(String alias:c.aliases)rank=Math.max(rank,nearNameRank(compact,telugu,alias));
+     if(rank>=0){add(hits,c,true,rank);nearby=true;}
     }
    }
    // Extra phonetic words may differ across scripts. A first-name-only match
@@ -117,20 +118,35 @@ public final class SpokenSender {
  private static String compactName(String name){
   return ContactMatcher.phonetic(name).replace("x","ks").replace("z","j").replaceAll("[^a-z]","");
  }
- private static boolean nearName(String heard,boolean telugu,String saved){
+ // A Latin spelling may sound unlike its letters. These patterns are
+ // only used to generate suggestions, never to authorize SMS playback.
+ private static final Pattern LATIN_NAME=Pattern.compile("[a-z ]+");
+ private static final Pattern SOFT_C=Pattern.compile("c(?=[eiy])");
+ private static final Pattern FINAL_E=Pattern.compile("([aeiou][b-df-hj-np-tv-z])e\\b");
+ private static final Pattern FINAL_EW=Pattern.compile("([a-z])ew\\b");
+ private static int nearNameRank(String heard,boolean telugu,String saved){
   // Only compare entire names. The looser comparison is limited to
   // cross-script recognition and saved multi-part names.
-  if(!IntentParser.norm(saved).contains(" "))return false;
+  String normalized=IntentParser.norm(saved);
+  if(!normalized.contains(" "))return -1;
+  if(telugu&&LATIN_NAME.matcher(normalized).matches()){
+   String sounded=SOFT_C.matcher(normalized).replaceAll("s");
+   sounded=FINAL_E.matcher(sounded).replaceAll("$1");
+   sounded=FINAL_EW.matcher(sounded).replaceAll("$1yu");
+   String soundKey=compactName(sounded);
+   if(soundKey.length()>=8&&heard.length()>=8&&heard.charAt(0)==soundKey.charAt(0)&&
+      Math.abs(heard.length()-soundKey.length())<=1&&ContactMatcher.distance(heard,soundKey)<=1)return 1;
+  }
   String key=compactName(saved);
-  if(key.length()<6||Math.abs(heard.length()-key.length())>3)return false;
-  if(heard.equals(key))return true;
-  if(!telugu)return false;
+  if(key.length()<6||Math.abs(heard.length()-key.length())>3)return -1;
+  if(heard.equals(key))return 0;
+  if(!telugu)return -1;
   String a=heard.replaceAll("[aeiou]",""),b=key.replaceAll("[aeiou]","");
   int edits=ContactMatcher.distance(heard,key);
-  if(edits==1&&heard.charAt(0)==key.charAt(0))return true;
+  if(edits==1&&heard.charAt(0)==key.charAt(0))return 0;
   return edits<=4&&((a.length()>=5&&a.equals(b))||
     (heard.length()>=7&&key.length()>=7&&heard.charAt(0)==key.charAt(0)&&a.length()>=3&&b.length()>=3&&
-     a.substring(0,3).equals(b.substring(0,3))&&ContactMatcher.distance(a,b)<=1));
+     a.substring(0,3).equals(b.substring(0,3))&&ContactMatcher.distance(a,b)<=1)) ? 0 : -1;
  }
  private static int score(String q,ContactMatcher.Entry c){
   int score=ContactMatcher.score(q,c.name);

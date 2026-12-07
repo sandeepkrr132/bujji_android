@@ -9,6 +9,8 @@ import com.k2fsa.sherpa.onnx.OfflineRecognizer;
 import com.k2fsa.sherpa.onnx.OfflineRecognizerConfig;
 import com.k2fsa.sherpa.onnx.OfflineStream;
 
+import org.bujji.voice.core.OfflineSpeechTiming;
+
 import java.util.Arrays;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -37,6 +39,34 @@ final class OfflineTeluguSpeech {
         this.assets = assets;
     }
 
+    private boolean warmRequested;
+
+    /** Loads only model weights; the microphone is never started here. */
+    void prewarm() {
+        if (closed || warmRequested) return;
+        warmRequested = true;
+        worker.execute(() -> {
+            try {
+                prepare();
+            } catch (RuntimeException | LinkageError ignored) {
+                // The first explicit listen reports an actionable error.
+            }
+        });
+    }
+
+    private void prepare() {
+        if (recognizer == null) {
+            OfflineRecognizerConfig config = new OfflineRecognizerConfig();
+            config.getFeatConfig().setSampleRate(RATE);
+            config.getFeatConfig().setFeatureDim(80);
+            config.getModelConfig().getNemo().setModel("offline-speech/model.int8.onnx");
+            config.getModelConfig().setTokens("offline-speech/tokens.txt");
+            config.getModelConfig().setNumThreads(3);
+            config.getModelConfig().setProvider("cpu");
+            recognizer = new OfflineRecognizer(assets, config);
+        }
+    }
+
     void listen(Listener listener) {
         cancel();
         if (closed) return;
@@ -45,16 +75,7 @@ final class OfflineTeluguSpeech {
         worker.execute(() -> {
             try {
                 if (cancelled.get()) return;
-                if (recognizer == null) {
-                    OfflineRecognizerConfig config = new OfflineRecognizerConfig();
-                    config.getFeatConfig().setSampleRate(RATE);
-                    config.getFeatConfig().setFeatureDim(80);
-                    config.getModelConfig().getNemo().setModel("offline-speech/model.int8.onnx");
-                    config.getModelConfig().setTokens("offline-speech/tokens.txt");
-                    config.getModelConfig().setNumThreads(3);
-                    config.getModelConfig().setProvider("cpu");
-                    recognizer = new OfflineRecognizer(assets, config);
-                }
+                prepare();
                 if (cancelled.get()) return;
                 float[] speech = record(cancelled, listener);
                 if (cancelled.get()) return;
@@ -129,7 +150,11 @@ final class OfflineTeluguSpeech {
                     attack = 0;
                 }
                 if (first < 0 && total >= RATE * 5) break;
-                if (first >= 0 && total - last >= RATE * 4 / 5) break;
+                if (first >= 0 && total > last) {
+                    int tail = OfflineSpeechTiming.quietTailMillis(
+                            (last - first) / (RATE / 1000), voicedSamples / (RATE / 1000));
+                    if (total - last >= tail * (RATE / 1000)) break;
+                }
             }
             if (first < 0 || voicedSamples < RATE / 10 || cancelled.get()) return new float[0];
             return Arrays.copyOfRange(pcm, first, Math.min(total, last + RATE / 5));

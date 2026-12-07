@@ -1,0 +1,8 @@
+# Keep private test inputs and signing credentials out of Git.
+/private-test-data/
+/local-test-recordings/
+*.keystore
+*.jks
+*.p12
+*.pfx
+*.pass
