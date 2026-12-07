@@ -39,6 +39,8 @@ jobs:
           mkdir -p /tmp/bujji-tests
           javac -encoding UTF-8 -d /tmp/bujji-tests app/src/main/java/org/bujji/voice/core/*.java tests/CoreSmokeTest.java
           java -cp /tmp/bujji-tests CoreSmokeTest
+      - name: Prepare pinned offline Telugu speech assets
+        run: bash tests/prepare_offline_speech_android.sh
       - name: Build APK
         run: gradle assembleDebug --stacktrace
       - name: Upload APK
