@@ -57,6 +57,26 @@ public class CoreSmokeTest {
  check(SpokenSender.find(Arrays.asList("Ravi Kumar","Ravi Office"),people,false).size()==2,"conflicting alternatives can be offered");
  check(SpokenSender.ordinal("రెండోది")==2&&SpokenSender.ordinal("first one")==1&&SpokenSender.ordinal("మూడోది")==3,"spoken numbered options");
  check(SpokenSender.ordinal("no") == 0 && SpokenSender.ordinal("2 minutes") == 0,"not a selection");
+ List<ContactMatcher.Entry> similar=Arrays.asList(
+  new ContactMatcher.Entry("n1","Neha Rao","7000000001","",null),
+  new ContactMatcher.Entry("n2","Neha Roy","7000000002","",null),
+  new ContactMatcher.Entry("n3","Neha Kapoor","7000000003","",null),
+  new ContactMatcher.Entry("m1","Meera Shah","7000000004","",null),
+  new ContactMatcher.Entry("a1","Alex D'Souza","7000000005","",null),
+  new ContactMatcher.Entry("a2","Alex Miller","7000000006","",null));
+ for(String heard:Arrays.asList("నేహా రాయ్ మిసేజ్ చదువు","నీహారవు మిసేజ్ చదువు")){
+  List<SpokenSender.Request> commands=SpokenSender.requests(heard,Collections.emptyList());
+  check(commands.size()==1&&commands.get(0).readNow&&!commands.get(0).query.whatsapp,"speech spelling variant remains named SMS");
+  List<SpokenSender.Match> choices=SpokenSender.find(Collections.singletonList(commands.get(0).query.person),similar);
+  check(choices.size()==2&&choices.get(0).contact.name.equals("Neha Rao")&&choices.get(1).contact.name.equals("Neha Roy")&&choices.stream().allMatch(m->m.needsConfirmation),"similar surnames ask, excluding unrelated surname");
+ }
+ for(String[] example:new String[][]{{"మీరాషా","Meera Shah"},{"ఎలక్స్ డిసోజా","Alex D'Souza"}}){
+  List<SpokenSender.Match> choices=SpokenSender.find(Collections.singletonList(example[0]),similar);
+  check(choices.size()==1&&choices.get(0).needsConfirmation&&choices.get(0).contact.name.equals(example[1]),"transcribed name only suggests a contact");
+ }
+ check(!SpokenSender.find(Collections.singletonList("Neha Roy"),similar).get(0).needsConfirmation,"exact name still takes priority");
+ check(SpokenSender.find(Collections.singletonList("Neha Jones"),similar).isEmpty(),"unrelated English surname is not guessed");
+ check(ContactMatcher.find("మీరాషా",similar).isEmpty(),"sender-only fuzzy logic does not change calling");
  check(SpokenSender.recognitionLocale(false).equals("te-IN")&&SpokenSender.recognitionLocale(true).equals("en-IN"),"English only for name retry");
  check(SpokenSender.englishNameRequest("ఇంగ్లీష్")&&SpokenSender.englishNameRequest("English name")&&!SpokenSender.englishNameRequest("Nikhil"),"explicit language handoff");
  check(SpokenSender.find(Arrays.asList("Ravi","Nikhil Ace New"),people,false).get(0).contact.name.equals("Nikhil Ace New"),"full alternate outranks short names without hiding ambiguity");

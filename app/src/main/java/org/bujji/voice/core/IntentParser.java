@@ -4,10 +4,13 @@ public final class IntentParser {
  public enum Kind {CALL, READ, READ_SENDER, CHECK_MESSAGES, NEXT_MESSAGE, PREVIOUS_MESSAGE, REPEAT, STOP, YES, NO, UNKNOWN}
  public static final class Intent {public final Kind kind; public final String query; Intent(Kind k,String q){kind=k;query=q;}}
  public static String norm(String s){return java.text.Normalizer.normalize(s==null?"":s,java.text.Normalizer.Form.NFC).toLowerCase(Locale.ROOT).replaceAll("[\u200B-\u200D\uFEFF]","").replaceAll("[\\p{Punct}।॥“”‘’–—]"," ").trim().replaceAll("\\s+"," ");}
+ private static final java.util.regex.Pattern SPOKEN_MESSAGE_VARIANT=java.util.regex.Pattern.compile(
+  "(?<![\\p{L}\\p{M}])మిసేజ్(లు)?(?=\\s+(?:చదువు|చదవండి|చెప్పు)(?:\\s|$))");
+ static String normalizeCommand(String raw){return SPOKEN_MESSAGE_VARIANT.matcher(norm(raw)).replaceAll("మెసేజ్$1");}
  static boolean one(String s,String... choices){return Arrays.asList(choices).contains(s);}
  public static String stripSuffix(String s){return norm(s).replaceFirst("(గారికి|గారిని|గారు|కి|కు|gariki|garu|\\s+ki|\\s+ku)$","").trim();}
  public static Intent parse(String raw){
- String s=norm(raw).replaceFirst("^(hey bujji|hi bujji|బుజ్జి|bujji|హే బుజ్జి)\\s*","").trim();
+ String s=normalizeCommand(raw).replaceFirst("^(hey bujji|hi bujji|బుజ్జి|bujji|హే బుజ్జి)\\s*","").trim();
  if(one(s,"ఆపు","ఆపండి","stop","cancel","క్యాన్సిల్","చాలు"))return new Intent(Kind.STOP,"");
  if(one(s,"వద్దు","వద్దండి","కాదు","no","vaddu","ledu","లేదు"))return new Intent(Kind.NO,"");
  if(one(s,"అవును","ఔను","అవునండి","yes","avunu","సరే","sare"))return new Intent(Kind.YES,"");

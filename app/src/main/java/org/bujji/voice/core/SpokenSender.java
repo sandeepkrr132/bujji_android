@@ -13,7 +13,7 @@ public final class SpokenSender {
  private static final Pattern EXPLICIT=Pattern.compile(
   "^(?:read\\s+(?:the\\s+)?(?:sms|messages?|whatsapp messages?)\\s+from\\s+(.+)|(.+?)\\s+(?:నుంచి\\s+|నుండి\\s+)?(?:sms|ఎస్ ఎం ఎస్|ఎస్ఎంఎస్|వాట్సాప్ మెసేజ్(?:లు)?|whatsapp messages?)\\s+(?:చదువు|చదవండి|చెప్పు|chaduvu|cheppu|read))$");
  private static Request parse(String raw){
-  String s=IntentParser.norm(raw).replaceFirst("^(?:బుజ్జి|bujji)\\s+","");
+  String s=IntentParser.normalizeCommand(raw).replaceFirst("^(?:బుజ్జి|bujji)\\s+","");
   Matcher m=EXPLICIT.matcher(s);
   if(m.matches()){
    String name=IntentParser.stripSuffix(m.group(1)!=null?m.group(1):m.group(2));
@@ -91,9 +91,20 @@ public final class SpokenSender {
      add(hits,c,false,rank);strong=true;
     }
    }
+   // A joined or misspelled transcript is a suggestion, never permission
+   // to read an SMS. Keep close competitors even alongside a phonetic hit.
+   String compact=compactName(name);
+   boolean telugu=TELUGU.matcher(name).find();
+   boolean nearby=false;
+   if(compact.length()>=6){
+    for(ContactMatcher.Entry c:contacts){
+     if(nearName(compact,telugu,c.name)){add(hits,c,true,0);nearby=true;}
+     else for(String alias:c.aliases)if(nearName(compact,telugu,alias)){add(hits,c,true,0);nearby=true;break;}
+    }
+   }
    // Extra phonetic words may differ across scripts. A first-name-only match
    // is a suggestion, never permission to read a private message.
-   if(!strong&&name.contains(" ")&&name.matches(".*[\u0C00-\u0C7F].*")){
+   if(!strong&&!nearby&&name.contains(" ")&&telugu){
     String first=name.split(" ",2)[0];
     for(ContactMatcher.Entry c:contacts)if(score(first,c)>=85)add(hits,c,true,0);
    }
@@ -101,6 +112,25 @@ public final class SpokenSender {
   List<Match> sorted=new ArrayList<>(hits.values());
   sorted.sort(Comparator.comparingInt((Match m)->-m.rank).thenComparing(m->IntentParser.norm(m.contact.name)).thenComparing(m->identity(m.contact.number)));
   return sorted;
+ }
+ private static final Pattern TELUGU=Pattern.compile("[\u0C00-\u0C7F]");
+ private static String compactName(String name){
+  return ContactMatcher.phonetic(name).replace("x","ks").replace("z","j").replaceAll("[^a-z]","");
+ }
+ private static boolean nearName(String heard,boolean telugu,String saved){
+  // Only compare entire names. The looser comparison is limited to
+  // cross-script recognition and saved multi-part names.
+  if(!IntentParser.norm(saved).contains(" "))return false;
+  String key=compactName(saved);
+  if(key.length()<6||Math.abs(heard.length()-key.length())>3)return false;
+  if(heard.equals(key))return true;
+  if(!telugu)return false;
+  String a=heard.replaceAll("[aeiou]",""),b=key.replaceAll("[aeiou]","");
+  int edits=ContactMatcher.distance(heard,key);
+  if(edits==1&&heard.charAt(0)==key.charAt(0))return true;
+  return edits<=4&&((a.length()>=5&&a.equals(b))||
+    (heard.length()>=7&&key.length()>=7&&heard.charAt(0)==key.charAt(0)&&a.length()>=3&&b.length()>=3&&
+     a.substring(0,3).equals(b.substring(0,3))&&ContactMatcher.distance(a,b)<=1));
  }
  private static int score(String q,ContactMatcher.Entry c){
   int score=ContactMatcher.score(q,c.name);
