@@ -7,9 +7,21 @@ public final class MessageSession {
   public Item(String source,String sender,String body,long time,boolean group){this(source,sender,body,time,group,false);}
   public Item(String source,String sender,String body,long time,boolean group,boolean known){this.source=source;this.sender=sender==null?"":sender;this.body=body;this.time=time;this.group=group;this.known=known;}
  }
+ public static final class Callback {
+  public final String name,number;
+  Callback(String name,String number){this.name=name;this.number=number;}
+ }
+ private Callback namedSmsSender;
+ public void bindNamedSmsSender(String name,String number){
+  namedSmsSender=active()&&name!=null&&!name.trim().isEmpty()&&number!=null&&number.matches("\\+?[0-9]{7,15}")?new Callback(name,number):null;
+ }
+ public Callback callbackFor(IntentParser.Intent intent){
+  Item item=selected();
+  return intent.kind==IntentParser.Kind.CALL&&intent.query.isEmpty()&&item!=null&&"sms".equals(item.source)&&!item.group?namedSmsSender:null;
+ }
  private List<Item> items=new ArrayList<>();private final EnumMap<InboxUnderstanding.Kind,Integer> counts=new EnumMap<>(InboxUnderstanding.Kind.class);private int total=0;private int index=-1;private boolean smartSummary=false;public void smartSummary(boolean enabled){smartSummary=enabled;}private boolean includePromo=true;public void includePromotional(boolean enabled){includePromo=enabled;}
  public boolean active(){return !items.isEmpty();}
- public void clear(){items.clear();counts.clear();total=0;index=-1;}
+ public void clear(){namedSmsSender=null;items.clear();counts.clear();total=0;index=-1;}
  public static boolean sensitive(String s){return s!=null&&s.toLowerCase(Locale.ROOT).matches("(?s).*(\\botp\\b|one[ -]?time|verification|authentication|security code|login code|passcode|password|pin code|\\bpin\\b|cvv|ఓటీపీ|పాస్వర్డ్).*");}
  public int load(List<Item> input,String filter){
   clear();Set<String> seen=new HashSet<>();

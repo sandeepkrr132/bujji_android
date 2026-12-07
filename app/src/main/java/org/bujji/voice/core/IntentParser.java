@@ -23,6 +23,8 @@ public final class IntentParser {
  if(s.matches(".*(మెసేజ్|మెసేజ|సందేశ|\\bmessages?\\b|\\bsms\\b|వాట్సాప్|వాట్సప్|whatsapp).*")&&s.matches(".*(ఉందా|ఉన్నాయా|వచ్చిందా|వచ్చాయా|check|any|how many).*"))return new Intent(Kind.CHECK_MESSAGES,source);
  if(!source.isEmpty()||one(s,"చదువు","చదవండి","read","chaduvu"))return new Intent(Kind.READ,source);
  if(s.matches(".*(మెసేజ్|మెసేజ|సందేశ|\\bmessages?\\b|\\bsms\\b).*"))return new Intent(Kind.READ,source);
+ // Short end-clipped spellings are only aliases for the whole bare command.
+ if(one(s,"కాల్ చే","కాల్ చె","కాలు చేయి","కాలు చెయ్"))return new Intent(Kind.CALL,"");
  String command="(ఫోన్|కాల్|\\bcall\\b|\\bphone\\b|\\bdial\\b|\\bring\\b)";
  if(s.matches(".*"+command+".*")){
  String q=s.replaceAll(command," ").replaceAll("(చేయండి|చేయాలి|చెయ్యాలి|చెయ్యండి|చెయ్యి|చేయి|చెయ్|చెయ్య్|\\bchey(?:y)?i\\b|\\bcheyandi\\b|\\bcheyyali\\b|\\bchey\\b|\\bplease\\b|\\bmake a\\b|\\bto\\b)"," ").replaceAll("\\s+"," ").trim();

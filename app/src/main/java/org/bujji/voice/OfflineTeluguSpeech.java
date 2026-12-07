@@ -20,19 +20,24 @@ import java.util.concurrent.atomic.AtomicBoolean;
 final class OfflineTeluguSpeech {
     interface Listener {
         void ready();     // Fired before the ready beep; audio starts after the beep.
+        void capturing();
+        void captureEnded();
         void decoding();
+        void busy();
         void result(String text); // Empty means no speech.
         void failure();
     }
 
     private static final int RATE = 16000;
     private static final int FRAME = RATE / 50;
-    private static final int MAX_FRAMES = 600;
+    private static final int MAX_FRAMES = 400;
+    private static final int MAX_SPOKEN_SAMPLES = RATE * 11 / 2;
     private static final int VOICE_FLOOR = 220;
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private final AssetManager assets;
     private OfflineRecognizer recognizer; // Accessed only on worker.
     private AtomicBoolean session;
+    private final AtomicBoolean running = new AtomicBoolean();
     private boolean closed;
 
     OfflineTeluguSpeech(AssetManager assets) {
@@ -70,6 +75,7 @@ final class OfflineTeluguSpeech {
     void listen(Listener listener) {
         cancel();
         if (closed) return;
+        if (!running.compareAndSet(false,true)) { listener.busy(); return; }
         AtomicBoolean cancelled = new AtomicBoolean();
         session = cancelled;
         worker.execute(() -> {
@@ -79,6 +85,7 @@ final class OfflineTeluguSpeech {
                 if (cancelled.get()) return;
                 float[] speech = record(cancelled, listener);
                 if (cancelled.get()) return;
+                listener.captureEnded();
                 if (speech.length == 0) {
                     listener.result("");
                     return;
@@ -96,6 +103,8 @@ final class OfflineTeluguSpeech {
                 if (!cancelled.get()) listener.result(text);
             } catch (RuntimeException | LinkageError error) {
                 if (!cancelled.get()) listener.failure();
+            } finally {
+                running.set(false);
             }
         });
     }
@@ -117,7 +126,8 @@ final class OfflineTeluguSpeech {
             recorder.startRecording();
             if (recorder.getRecordingState() != AudioRecord.RECORDSTATE_RECORDING)
                 throw new IllegalStateException("Microphone did not start");
-            long deadline = SystemClock.elapsedRealtime() + 13000;
+            listener.capturing();
+            long deadline = SystemClock.elapsedRealtime() + 8000;
             short[] frame = new short[FRAME];
             float[] pcm = new float[FRAME * MAX_FRAMES];
             int total = 0, first = -1, last = 0, attack = 0, voicedSamples = 0;
@@ -149,7 +159,8 @@ final class OfflineTeluguSpeech {
                 } else if (first < 0) {
                     attack = 0;
                 }
-                if (first < 0 && total >= RATE * 5) break;
+                if (first < 0 && total >= RATE * 4) break;
+                if (first >= 0 && total - first >= MAX_SPOKEN_SAMPLES) break;
                 if (first >= 0 && total > last) {
                     int tail = OfflineSpeechTiming.quietTailMillis(
                             (last - first) / (RATE / 1000), voicedSamples / (RATE / 1000));
