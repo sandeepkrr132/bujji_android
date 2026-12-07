@@ -52,7 +52,12 @@ public final class SpokenSender {
  public static final class Match {
   public final ContactMatcher.Entry contact;
   public final boolean needsConfirmation;
-  Match(ContactMatcher.Entry c,boolean confirm){contact=c;needsConfirmation=confirm;}
+  final int rank;
+  Match(ContactMatcher.Entry c,boolean confirm,int rank){contact=c;needsConfirmation=confirm;this.rank=rank;}
+ }
+ public static String recognitionLocale(boolean englishNameOnly){return englishNameOnly?"en-IN":"te-IN";}
+ public static boolean englishNameRequest(String raw){
+  return Arrays.asList("english","english name","in english","ఇంగ్లీష్","ఇంగ్లీషు","ఇంగ్లీషులో","ఇంగ్లీష్ పేరు","ఇంగ్లీషులో పేరు").contains(IntentParser.norm(raw));
  }
  public static boolean isNamedRequest(String raw){return parse(raw)!=null;}
  public static final int MAX_CHOICES=3;
@@ -69,7 +74,7 @@ public final class SpokenSender {
    String q=IntentParser.stripSuffix(names.get(0));
    if(q.contains(" ")){
     Map<String,Match> exact=new LinkedHashMap<>();
-    for(ContactMatcher.Entry contact:contacts)if(q.equals(IntentParser.norm(contact.name)))add(exact,contact,false);
+    for(ContactMatcher.Entry contact:contacts)if(q.equals(IntentParser.norm(contact.name)))add(exact,contact,false,3);
     if(!exact.isEmpty())return new ArrayList<>(exact.values());
    }
   }
@@ -79,17 +84,22 @@ public final class SpokenSender {
    if(name.isEmpty())continue;
    boolean strong=false;
    for(ContactMatcher.Entry c:contacts){
-    if(score(name,c)>=85){add(hits,c,false);strong=true;}
+    int confidence=score(name,c);
+    if(confidence>=85){
+     int rank=name.contains(" ")&&name.equals(IntentParser.norm(c.name))?3:
+      name.contains(" ")&&sameName(name,c.name)?2:1;
+     add(hits,c,false,rank);strong=true;
+    }
    }
    // Extra phonetic words may differ across scripts. A first-name-only match
    // is a suggestion, never permission to read a private message.
    if(!strong&&name.contains(" ")&&name.matches(".*[\u0C00-\u0C7F].*")){
     String first=name.split(" ",2)[0];
-    for(ContactMatcher.Entry c:contacts)if(score(first,c)>=85)add(hits,c,true);
+    for(ContactMatcher.Entry c:contacts)if(score(first,c)>=85)add(hits,c,true,0);
    }
   }
   List<Match> sorted=new ArrayList<>(hits.values());
-  sorted.sort(Comparator.comparing((Match m)->m.needsConfirmation).thenComparing(m->IntentParser.norm(m.contact.name)).thenComparing(m->identity(m.contact.number)));
+  sorted.sort(Comparator.comparingInt((Match m)->-m.rank).thenComparing(m->IntentParser.norm(m.contact.name)).thenComparing(m->identity(m.contact.number)));
   return sorted;
  }
  private static int score(String q,ContactMatcher.Entry c){
@@ -97,11 +107,11 @@ public final class SpokenSender {
   for(String a:c.aliases)score=Math.max(score,ContactMatcher.score(q,a));
   return score;
  }
- private static void add(Map<String,Match> hits,ContactMatcher.Entry c,boolean weak){
+ private static void add(Map<String,Match> hits,ContactMatcher.Entry c,boolean weak,int rank){
   String key=identity(c.number);
   if(key.isEmpty())return;
   Match old=hits.get(key);
-  if(old==null||old.needsConfirmation&&!weak)hits.put(key,new Match(c,weak));
+  if(old==null||rank>old.rank)hits.put(key,new Match(c,weak,rank));
  }
  private SpokenSender(){}
 }

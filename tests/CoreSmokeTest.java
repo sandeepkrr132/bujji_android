@@ -57,6 +57,9 @@ public class CoreSmokeTest {
  check(SpokenSender.find(Arrays.asList("Ravi Kumar","Ravi Office"),people,false).size()==2,"conflicting alternatives can be offered");
  check(SpokenSender.ordinal("రెండోది")==2&&SpokenSender.ordinal("first one")==1&&SpokenSender.ordinal("మూడోది")==3,"spoken numbered options");
  check(SpokenSender.ordinal("no") == 0 && SpokenSender.ordinal("2 minutes") == 0,"not a selection");
+ check(SpokenSender.recognitionLocale(false).equals("te-IN")&&SpokenSender.recognitionLocale(true).equals("en-IN"),"English only for name retry");
+ check(SpokenSender.englishNameRequest("ఇంగ్లీష్")&&SpokenSender.englishNameRequest("English name")&&!SpokenSender.englishNameRequest("Nikhil"),"explicit language handoff");
+ check(SpokenSender.find(Arrays.asList("Ravi","Nikhil Ace New"),people,false).get(0).contact.name.equals("Nikhil Ace New"),"full alternate outranks short names without hiding ambiguity");
  System.out.println("Core smoke tests passed.");
  }
 }
