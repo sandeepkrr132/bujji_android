@@ -30,6 +30,28 @@ public class CoreSmokeTest {
  check(InboxUnderstanding.kind(new MessageSession.Item("sms","AX-HOSPIT-P","Your appointment has been cancelled. Book now.",1))==InboxUnderstanding.Kind.MEDICAL,"important overrides promo");
  check(InboxUnderstanding.spoken(new MessageSession.Item("sms","Amma","I will not come home tomorrow at 6 PM.",1,false,true)).contains("not come"),"retain negation");
  check(InboxUnderstanding.spoken(new MessageSession.Item("sms","AX-HOSPIT-S","Your appointment at the hospital is tomorrow at 10:30 AM. Bring reports.",1)).contains("Bring reports"),"retain extra instructions");
+ List<ContactMatcher.Entry> people=Arrays.asList(
+  new ContactMatcher.Entry("5","Nikhil Ace New","9876500005","mobile",null),
+  new ContactMatcher.Entry("6","Meera Rao","9876500006","mobile",null),
+  new ContactMatcher.Entry("7","Ravi Kumar","9876500007","mobile",null),
+  new ContactMatcher.Entry("8","Ravi Office","9876500008","work",null));
+ check(SpokenSender.requests("నిఖిల్ మెసేజ్ చదువు",Collections.emptyList()).get(0).readNow,"Telugu direct sender command");
+ check(SpokenSender.requests("Nikhil message chaduvu",Collections.emptyList()).get(0).query.person.equals("nikhil"),"mixed direct sender command");
+ check(SpokenSender.requests("నిఖిల్ నుంచి మెసేజ్ వచ్చిందా?",Collections.emptyList()).get(0).query.person.equals("నిఖిల్"),"Telugu sender history");
+ check(SpokenSender.requests("మెసేజ్ వచ్చిందా",Arrays.asList("నిఖిల్ నుంచి మెసేజ్ వచ్చిందా")).get(0).query.person.equals("నిఖిల్"),"named alternative before generic inbox");
+ check(SpokenSender.requests("stop",Arrays.asList("Nikhil message chaduvu")).isEmpty(),"do not override stop");
+ check(SpokenSender.requests("call Ravi",Arrays.asList("Ravi message chaduvu")).isEmpty(),"do not override calling");
+ check(SpokenSender.requests("read messages",Collections.emptyList()).isEmpty(),"generic inbox remains available");
+ check(SpokenSender.find(Arrays.asList("నిఖిల్"),people).size()==1,"Telugu first name against saved English");
+ List<SpokenSender.Match> spokenFull=SpokenSender.find(Arrays.asList("నిఖిల్ ఏస్ న్యూ"),people);
+ check(spokenFull.size()==1&&spokenFull.get(0).needsConfirmation,"ask before using a weak cross-script match");
+ check(SpokenSender.find(Arrays.asList("నిఖిల్ ఏస్ న్యూ","Nikhil Ace New"),people).size()==1&&!SpokenSender.find(Arrays.asList("నిఖిల్ ఏస్ న్యూ","Nikhil Ace New"),people).get(0).needsConfirmation,"use exact alternative");
+ check(SpokenSender.find(Arrays.asList("మీరా"),people).get(0).contact.name.equals("Meera Rao"),"general Telugu name");
+ check(SpokenSender.find(Arrays.asList("రవి"),people).size()==2,"duplicate first name asks");
+ check(SpokenSender.find(Arrays.asList("Ravi Kumar","Ravi Office"),people).size()==2,"conflicting transcripts ask");
+ check(SpokenSender.find(Arrays.asList("Nikhil Kumar"),people).isEmpty(),"do not discard explicit English surname");
+ check(SpokenSender.find(Arrays.asList("no-match"),people).isEmpty(),"unknown sender never reads whole inbox");
+ check(SpokenSender.identity("+91 98765 00005").equals(SpokenSender.identity("9876500005")),"same Indian number");
  System.out.println("Core smoke tests passed.");
  }
 }

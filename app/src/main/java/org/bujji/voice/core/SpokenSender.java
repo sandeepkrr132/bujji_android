@@ -1,0 +1,87 @@
+package org.bujji.voice.core;
+
+import java.util.*;
+import java.util.regex.*;
+
+/** Resolve only named message requests. Never turn an unresolved name into an inbox query. */
+public final class SpokenSender {
+ public static final class Request {
+  public final HistoryQuery query;
+  public final boolean readNow;
+  Request(HistoryQuery q,boolean readNow){this.query=q;this.readNow=readNow;}
+ }
+ private static final Pattern EXPLICIT=Pattern.compile(
+  "^(?:read\\s+(?:the\\s+)?(?:sms|messages?|whatsapp messages?)\\s+from\\s+(.+)|(.+?)\\s+(?:నుంచి\\s+|నుండి\\s+)?(?:sms|ఎస్ ఎం ఎస్|ఎస్ఎంఎస్|వాట్సాప్ మెసేజ్(?:లు)?|whatsapp messages?)\\s+(?:చదువు|చదవండి|చెప్పు|chaduvu|cheppu|read))$");
+ private static Request parse(String raw){
+  String s=IntentParser.norm(raw).replaceFirst("^(?:బుజ్జి|bujji)\\s+","");
+  Matcher m=EXPLICIT.matcher(s);
+  if(m.matches()){
+   String name=IntentParser.stripSuffix(m.group(1)!=null?m.group(1):m.group(2));
+   if(!name.isEmpty())return new Request(HistoryQuery.namedRead(name,s.contains("వాట్సాప్")||s.contains("whatsapp")),true);
+  }
+  IntentParser.Intent in=IntentParser.parse(raw);
+  if(in.kind==IntentParser.Kind.READ_SENDER)return new Request(HistoryQuery.namedRead(in.query,false),true);
+  HistoryQuery h=HistoryQuery.parse(raw);
+  return h!=null&&!h.call&&!h.person.isEmpty()?new Request(h,false):null;
+ }
+ public static List<Request> requests(String top,List<String> alternatives){
+  List<Request> out=new ArrayList<>();
+  Request first=parse(top);
+  IntentParser.Intent in=IntentParser.parse(top);
+  if(first==null&&in.kind!=IntentParser.Kind.READ&&in.kind!=IntentParser.Kind.CHECK_MESSAGES)return out;
+  if(first!=null)out.add(first);
+  HistoryQuery topHistory=HistoryQuery.parse(top);
+  for(String alt:alternatives){
+   Request q=parse(alt);
+   if(q==null)continue;
+   if(first!=null&&(q.query.whatsapp!=first.query.whatsapp||q.query.unread!=first.query.unread||!q.query.day.equals(first.query.day)))continue;
+   if(first==null&&(in.query.equals("whatsapp")!=q.query.whatsapp||
+       (topHistory!=null&&(q.query.unread!=topHistory.unread||!q.query.day.equals(topHistory.day)))))continue;
+   out.add(q);
+  }
+  return out;
+ }
+ public static String identity(String number){
+  String n=number==null?"":number.replaceAll("[^0-9]","");
+  return n.length()==12&&n.startsWith("91")?n.substring(2):n;
+ }
+ public static boolean sameName(String a,String b){
+  String x=ContactMatcher.phonetic(a),y=ContactMatcher.phonetic(b);
+  return !x.isEmpty()&&x.equals(y);
+ }
+ public static final class Match {
+  public final ContactMatcher.Entry contact;
+  public final boolean needsConfirmation;
+  Match(ContactMatcher.Entry c,boolean confirm){contact=c;needsConfirmation=confirm;}
+ }
+ public static List<Match> find(List<String> names,List<ContactMatcher.Entry> contacts){
+  Map<String,Match> hits=new LinkedHashMap<>();
+  for(String raw:names){
+   String name=IntentParser.stripSuffix(raw);
+   if(name.isEmpty())continue;
+   boolean strong=false;
+   for(ContactMatcher.Entry c:contacts){
+    if(score(name,c)>=85){add(hits,c,false);strong=true;}
+   }
+   // Extra phonetic words may differ across scripts. A first-name-only match
+   // is a suggestion, never permission to read a private message.
+   if(!strong&&name.contains(" ")&&name.matches(".*[\u0C00-\u0C7F].*")){
+    String first=name.split(" ",2)[0];
+    for(ContactMatcher.Entry c:contacts)if(score(first,c)>=85)add(hits,c,true);
+   }
+  }
+  return new ArrayList<>(hits.values());
+ }
+ private static int score(String q,ContactMatcher.Entry c){
+  int score=ContactMatcher.score(q,c.name);
+  for(String a:c.aliases)score=Math.max(score,ContactMatcher.score(q,a));
+  return score;
+ }
+ private static void add(Map<String,Match> hits,ContactMatcher.Entry c,boolean weak){
+  String key=identity(c.number);
+  if(key.isEmpty())return;
+  Match old=hits.get(key);
+  if(old==null||old.needsConfirmation&&!weak)hits.put(key,new Match(c,weak));
+ }
+ private SpokenSender(){}
+}
