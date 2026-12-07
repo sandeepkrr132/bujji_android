@@ -48,10 +48,15 @@ public class CoreSmokeTest {
  check(SpokenSender.find(Arrays.asList("నిఖిల్ ఏస్ న్యూ","Nikhil Ace New"),people).size()==1&&!SpokenSender.find(Arrays.asList("నిఖిల్ ఏస్ న్యూ","Nikhil Ace New"),people).get(0).needsConfirmation,"use exact alternative");
  check(SpokenSender.find(Arrays.asList("మీరా"),people).get(0).contact.name.equals("Meera Rao"),"general Telugu name");
  check(SpokenSender.find(Arrays.asList("రవి"),people).size()==2,"duplicate first name asks");
- check(SpokenSender.find(Arrays.asList("Ravi Kumar","Ravi Office"),people).size()==2,"conflicting transcripts ask");
+ check(SpokenSender.find(Arrays.asList("Ravi Kumar","Ravi Office"),people,false).size()==2,"conflicting transcripts ask");
  check(SpokenSender.find(Arrays.asList("Nikhil Kumar"),people).isEmpty(),"do not discard explicit English surname");
  check(SpokenSender.find(Arrays.asList("no-match"),people).isEmpty(),"unknown sender never reads whole inbox");
  check(SpokenSender.identity("+91 98765 00005").equals(SpokenSender.identity("9876500005")),"same Indian number");
+ check(SpokenSender.find(Arrays.asList("Nikhil Ace New","Ravi"),people).size()==1,"exact full primary beats unrelated alternate");
+ check(SpokenSender.find(Arrays.asList("Nikhil Ace New","Ravi"),people,false).size()==3,"generic primary cannot silently pick a lower alternate");
+ check(SpokenSender.find(Arrays.asList("Ravi Kumar","Ravi Office"),people,false).size()==2,"conflicting alternatives can be offered");
+ check(SpokenSender.ordinal("రెండోది")==2&&SpokenSender.ordinal("first one")==1&&SpokenSender.ordinal("మూడోది")==3,"spoken numbered options");
+ check(SpokenSender.ordinal("no") == 0 && SpokenSender.ordinal("2 minutes") == 0,"not a selection");
  System.out.println("Core smoke tests passed.");
  }
 }

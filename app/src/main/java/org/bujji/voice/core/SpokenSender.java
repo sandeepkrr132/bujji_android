@@ -54,7 +54,25 @@ public final class SpokenSender {
   public final boolean needsConfirmation;
   Match(ContactMatcher.Entry c,boolean confirm){contact=c;needsConfirmation=confirm;}
  }
- public static List<Match> find(List<String> names,List<ContactMatcher.Entry> contacts){
+ public static boolean isNamedRequest(String raw){return parse(raw)!=null;}
+ public static final int MAX_CHOICES=3;
+ public static int ordinal(String raw){
+  String s=IntentParser.norm(raw);
+  if(Arrays.asList("1","one","first","first one","option one","option 1","ఒకటి","మొదటి","మొదటిది","మొదటి పేరు","modatidi").contains(s))return 1;
+  if(Arrays.asList("2","two","second","second one","option two","option 2","రెండు","రెండోది","రెండవది","రెండో పేరు","rendodi").contains(s))return 2;
+  if(Arrays.asList("3","three","third","third one","option three","option 3","మూడు","మూడోది","మూడవది","మూడో పేరు","moododi").contains(s))return 3;
+  return 0;
+ }
+ public static List<Match> find(List<String> names,List<ContactMatcher.Entry> contacts){return find(names,contacts,true);}
+ public static List<Match> find(List<String> names,List<ContactMatcher.Entry> contacts,boolean primaryIsNamed){
+  if(primaryIsNamed&&!names.isEmpty()){
+   String q=IntentParser.stripSuffix(names.get(0));
+   if(q.contains(" ")){
+    Map<String,Match> exact=new LinkedHashMap<>();
+    for(ContactMatcher.Entry contact:contacts)if(q.equals(IntentParser.norm(contact.name)))add(exact,contact,false);
+    if(!exact.isEmpty())return new ArrayList<>(exact.values());
+   }
+  }
   Map<String,Match> hits=new LinkedHashMap<>();
   for(String raw:names){
    String name=IntentParser.stripSuffix(raw);
@@ -70,7 +88,9 @@ public final class SpokenSender {
     for(ContactMatcher.Entry c:contacts)if(score(first,c)>=85)add(hits,c,true);
    }
   }
-  return new ArrayList<>(hits.values());
+  List<Match> sorted=new ArrayList<>(hits.values());
+  sorted.sort(Comparator.comparing((Match m)->m.needsConfirmation).thenComparing(m->IntentParser.norm(m.contact.name)).thenComparing(m->identity(m.contact.number)));
+  return sorted;
  }
  private static int score(String q,ContactMatcher.Entry c){
   int score=ContactMatcher.score(q,c.name);
