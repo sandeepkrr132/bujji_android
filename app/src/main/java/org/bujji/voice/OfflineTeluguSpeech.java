@@ -99,7 +99,7 @@ final class OfflineTeluguSpeech {
             long deadline = SystemClock.elapsedRealtime() + 13000;
             short[] frame = new short[FRAME];
             float[] pcm = new float[FRAME * MAX_FRAMES];
-            int total = 0, first = -1, last = 0, voicedSamples = 0;
+            int total = 0, first = -1, last = 0, attack = 0, voicedSamples = 0;
             while (!cancelled.get() && total + FRAME <= pcm.length &&
                     SystemClock.elapsedRealtime() < deadline) {
                 int n = recorder.read(frame, 0, FRAME);
@@ -113,9 +113,20 @@ final class OfflineTeluguSpeech {
                 }
                 total += n;
                 if (square >= (long) VOICE_FLOOR * VOICE_FLOOR * n) {
-                    if (first < 0) first = Math.max(0, total - n - RATE / 5);
-                    last = total;
-                    voicedSamples += n;
+                    if (first < 0) {
+                        attack += n;
+                        // Ignore single pops and taps before a command.
+                        if (attack >= RATE * 3 / 50) {
+                            first = Math.max(0, total - attack - RATE / 5);
+                            voicedSamples = attack;
+                            last = total;
+                        }
+                    } else {
+                        last = total;
+                        voicedSamples += n;
+                    }
+                } else if (first < 0) {
+                    attack = 0;
                 }
                 if (first < 0 && total >= RATE * 5) break;
                 if (first >= 0 && total - last >= RATE * 4 / 5) break;

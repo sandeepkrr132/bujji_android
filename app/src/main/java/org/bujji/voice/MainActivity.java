@@ -35,7 +35,7 @@ public class MainActivity extends Activity {
  }
  boolean selectInstalledTeluguVoice(){
   Set<android.speech.tts.Voice> voices=tts.getVoices();
-  if(voices!=null)for(android.speech.tts.Voice voice:voices)if("te".equals(voice.getLocale().getLanguage())&&!voice.isNetworkConnectionRequired()&&!voice.getFeatures().contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED)&&tts.setVoice(voice)==TextToSpeech.SUCCESS)return true;
+  if(voices!=null)for(android.speech.tts.Voice voice:voices)if("te".equals(voice.getLocale().getLanguage())&&!voice.isNetworkConnectionRequired()&&(voice.getFeatures()==null||!voice.getFeatures().contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED))&&tts.setVoice(voice)==TextToSpeech.SUCCESS)return true;
   return false;
  }
  boolean currentOfflineTurn(int token){return useOfflineSpeech&&active&&foreground&&generation==token;}
