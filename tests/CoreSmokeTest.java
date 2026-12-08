@@ -111,6 +111,25 @@ public class CoreSmokeTest {
  check(approved.effect==ConversationEngine.Effect.CALL&&approved.number.equals("7000003002"),"dial only the separately confirmed contact");
  callEngine.accept("call Demo Recipient",callContacts,null);
  check(callEngine.accept("call cheyi",callContacts,null).text.equals("ఎవరికి కాల్ చేయాలి?"),"new bare call discards previous pending recipient");
+ String[] namelessCalls={"phone chei","phone cheyi","phone cheyyi","call chei","ఫోన్ చెయి","ఫోన్ చెయ్",
+  "ఫోన్ చేయ్","ఫోన్ చేయీ","ఫోను చెయ్","పోన్ చేయి","ఫోన్ చే","ఫోన్ చె","ఫోన్ చేయ","ఫోన్చేయి",
+  "బుజ్జి ఫోన్ చెయి","phone చేయి","ఫోన్ chei","fone chei","కాల్ చెయి","కాల్ చేయ్","కాల్ చేయ"};
+ for(String phrase:namelessCalls){
+  IntentParser.Intent parsed=IntentParser.parse(phrase);
+  check(parsed.kind==IntentParser.Kind.CALL&&parsed.query.isEmpty(),"bare call has no recipient: "+phrase);
+  ConversationEngine fresh=new ConversationEngine();fresh.begin();
+  check(fresh.accept(phrase,Collections.emptyList(),null).text.equals("ఎవరికి కాల్ చేయాలి?")
+   &&fresh.state==ConversationEngine.State.CONTACT,"ask whom on first turn: "+phrase);
+  ConversationEngine pending=new ConversationEngine();pending.begin();
+  pending.accept("call Demo Recipient",callContacts,null);
+  check(pending.state==ConversationEngine.State.CONFIRM,"fixture pending call");
+  check(pending.accept(phrase,callContacts,null).text.equals("ఎవరికి కాల్ చేయాలి?")
+   &&pending.state==ConversationEngine.State.CONTACT,"reset stale contact for "+phrase);
+  check(pending.accept("yes",callContacts,null).effect!=ConversationEngine.Effect.CALL,"never dial without named recipient");
+ }
+ check(IntentParser.parse("Demo Recipient కి ఫోన్ చేయి").query.equals("demo recipient"),"keep explicit call recipient");
+ check(IntentParser.parse("phone history").query.equals("history"),"do not swallow other phone utterances");
+ check(IntentParser.parse("messages chaduvu").kind==IntentParser.Kind.READ,"keep message reading separate");
  ConversationEngine fuzzyCall=new ConversationEngine();fuzzyCall.begin();
  check(fuzzyCall.accept("నిఖిల్ ఎస్న్యూ కి కాల్ చేయి",joinedFull,null).effect==ConversationEngine.Effect.SPEAK&&fuzzyCall.state==ConversationEngine.State.CONFIRM,"fuzzy full name can suggest a call target but must wait for consent");
  check(OfflineSpeechTiming.quietTailMillis(600,100)==800,"keep early pauses between name parts");

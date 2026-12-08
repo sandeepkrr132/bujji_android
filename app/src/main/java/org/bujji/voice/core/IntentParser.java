@@ -6,6 +6,9 @@ public final class IntentParser {
  public static String norm(String s){return java.text.Normalizer.normalize(s==null?"":s,java.text.Normalizer.Form.NFC).toLowerCase(Locale.ROOT).replaceAll("[\u200B-\u200D\uFEFF]","").replaceAll("[\\p{Punct}।॥“”‘’–—]"," ").trim().replaceAll("\\s+"," ");}
  private static final java.util.regex.Pattern SPOKEN_MESSAGE_VARIANT=java.util.regex.Pattern.compile(
   "(?<![\\p{L}\\p{M}])మిసేజ్(లు)?(?=\\s+(?:చదువు|చదవండి|చెప్పు)(?:\\s|$))");
+ // Whole-utterance aliases only: never strip a guessed verb from a recipient's name.
+ private static final java.util.regex.Pattern BARE_SPOKEN_CALL=java.util.regex.Pattern.compile(
+  "(?:call|phone|fone|కాల్|కాలు|ఫోన్|ఫోను|పోన్|పోను)\\s*(?:chei|chey|chey(?:y)?i|cheyandi|cheyyali|చేయి|చేయ్|చేయీ|చెయి|చెయ్|చెయ్యి|చెయ్య్|చేయండి|చెయ్యండి|చేయాలి|చెయ్యాలి|చేయ|చెయ|చే|చె)");
  static String normalizeCommand(String raw){return SPOKEN_MESSAGE_VARIANT.matcher(norm(raw)).replaceAll("మెసేజ్$1");}
  static boolean one(String s,String... choices){return Arrays.asList(choices).contains(s);}
  public static String stripSuffix(String s){return norm(s).replaceFirst("(గారికి|గారిని|గారు|కి|కు|gariki|garu|\\s+ki|\\s+ku)$","").trim();}
@@ -24,7 +27,7 @@ public final class IntentParser {
  if(!source.isEmpty()||one(s,"చదువు","చదవండి","read","chaduvu"))return new Intent(Kind.READ,source);
  if(s.matches(".*(మెసేజ్|మెసేజ|సందేశ|\\bmessages?\\b|\\bsms\\b).*"))return new Intent(Kind.READ,source);
  // Short end-clipped spellings are only aliases for the whole bare command.
- if(one(s,"కాల్ చే","కాల్ చె","కాలు చేయి","కాలు చెయ్"))return new Intent(Kind.CALL,"");
+ if(BARE_SPOKEN_CALL.matcher(s).matches())return new Intent(Kind.CALL,"");
  String command="(ఫోన్|కాల్|\\bcall\\b|\\bphone\\b|\\bdial\\b|\\bring\\b)";
  if(s.matches(".*"+command+".*")){
  String q=s.replaceAll(command," ").replaceAll("(చేయండి|చేయాలి|చెయ్యాలి|చెయ్యండి|చెయ్యి|చేయి|చెయ్|చెయ్య్|\\bchey(?:y)?i\\b|\\bcheyandi\\b|\\bcheyyali\\b|\\bchey\\b|\\bplease\\b|\\bmake a\\b|\\bto\\b)"," ").replaceAll("\\s+"," ").trim();
