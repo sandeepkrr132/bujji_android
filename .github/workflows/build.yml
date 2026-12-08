@@ -4,6 +4,7 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+  actions: read
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -37,12 +38,13 @@ jobs:
       - name: Test conversation core
         run: |
           mkdir -p /tmp/bujji-tests
-          javac -encoding UTF-8 -d /tmp/bujji-tests app/src/main/java/org/bujji/voice/core/*.java tests/CoreSmokeTest.java
+          javac -encoding UTF-8 -d /tmp/bujji-tests app/src/main/java/org/bujji/voice/core/*.java tests/CoreSmokeTest.java tests/VoiceStressTest.java
           java -cp /tmp/bujji-tests CoreSmokeTest
+          java -cp /tmp/bujji-tests VoiceStressTest
       - name: Prepare pinned offline Telugu speech assets
         run: bash tests/prepare_offline_speech_android.sh
       - name: Build APK
-        run: gradle assembleDebug --stacktrace
+        run: gradle assembleDebug assembleDebugAndroidTest --stacktrace
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
@@ -58,3 +60,16 @@ jobs:
         with:
           name: Android-release-tools
           path: release-tools/
+      - name: Download previous Alpha 21 CI APK for upgrade test
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: Bujji-APK
+          path: baseline-apk
+          run-id: '48119800793'
+          github-token: ${{ github.token }}
+      - name: Verify APK upgrade, activity routes and offline native decode on Android 35
+        timeout-minutes: 12
+        run: |
+          sudo chmod a+rw /dev/kvm
+          BASELINE_APK=baseline-apk/app-debug.apk bash tests/android_qa.sh
