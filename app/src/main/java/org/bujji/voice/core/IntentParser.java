@@ -34,5 +34,15 @@ public final class IntentParser {
  return new Intent(Kind.CALL,stripSuffix(q));}
  return new Intent(Kind.UNKNOWN,s);
  }
+ /** If the provider disagrees about whether a call had a recipient, ask. */
+ public static boolean callNeedsName(Intent primary,List<String> alternatives){
+  if(primary.kind!=Kind.CALL)return false;
+  if(primary.query.isEmpty())return true;
+  for(String candidate:alternatives){
+   Intent alt=parse(candidate);
+   if(alt.kind==Kind.CALL&&alt.query.isEmpty())return true;
+  }
+  return false;
+ }
  private IntentParser(){}
 }
