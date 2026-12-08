@@ -19,21 +19,29 @@ fi
 adb shell input keyevent 82
 latest=app/build/outputs/apk/debug/app-debug.apk
 probe=app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+# Use one disposable test key for baseline, app and instrumentation, independent of SDK home.
+ci_key="$RUNNER_TEMP/bujji-test.p12"
+keytool -genkeypair -keystore "$ci_key" -storetype PKCS12 -storepass android \
+  -keyalg RSA -keysize 2048 -validity 5 -alias qa -dname 'CN=Bujji CI Test Only'
+ci_sign() {
+  "$ANDROID_HOME/build-tools/35.0.0/apksigner" sign --ks "$ci_key" --ks-pass pass:android \
+    --ks-key-alias qa --out "$2" "$1"
+}
+ci_sign "$latest" "$RUNNER_TEMP/bujji-latest.apk"
+ci_sign "$probe" "$RUNNER_TEMP/bujji-probe.apk"
 if [[ -s "${BASELINE_APK:-}" ]]; then
-  "$ANDROID_HOME/build-tools/35.0.0/apksigner" sign \
-    --ks "$HOME/.android/debug.keystore" --ks-pass pass:android --ks-key-alias androiddebugkey \
-    --out "$RUNNER_TEMP/bujji-previous.apk" "$BASELINE_APK"
+  ci_sign "$BASELINE_APK" "$RUNNER_TEMP/bujji-previous.apk"
   adb install -g "$RUNNER_TEMP/bujji-previous.apk"
   adb shell dumpsys package org.bujji.voice | grep -F 'versionCode=39' >/dev/null
-  adb install -r -g "$latest"
+  adb install -r -g "$RUNNER_TEMP/bujji-latest.apk"
   expected=$("$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$latest" | awk -F"'" 'NR==1{print $4}')
   [[ "$expected" =~ ^[0-9]+$ ]] && (( expected > 39 ))
   adb shell dumpsys package org.bujji.voice | grep -E "versionCode=${expected}([[:space:]]|$)" >/dev/null
   echo "APK 39 -> $expected Android update passed with CI test signing key"
 else
-  adb install -g "$latest"
+  adb install -g "$RUNNER_TEMP/bujji-latest.apk"
 fi
-adb install -t "$probe"
+adb install -t "$RUNNER_TEMP/bujji-probe.apk"
 adb shell am instrument -w org.bujji.voice.test/org.bujji.voice.VoiceQaInstrumentation | tee "$RUNNER_TEMP/bujji-android-qa.log"
 grep -q '^BUJJI_ANDROID_QA_PASS' "$RUNNER_TEMP/bujji-android-qa.log"
 # A separate Android launch with Android's large-text preference enabled.
