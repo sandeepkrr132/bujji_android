@@ -130,6 +130,20 @@ public class CoreSmokeTest {
  check(IntentParser.parse("Demo Recipient కి ఫోన్ చేయి").query.equals("demo recipient"),"keep explicit call recipient");
  check(IntentParser.parse("phone history").query.equals("history"),"do not swallow other phone utterances");
  check(IntentParser.parse("messages chaduvu").kind==IntentParser.Kind.READ,"keep message reading separate");
+ ConversationEngine recoverCall=new ConversationEngine();recoverCall.begin();
+ for(String transcript:Arrays.asList("phone chay","call chet","ఫోన్ చేసేయ్","ఫోన్ చెయీ")){
+  recoverCall.begin();
+  check(recoverCall.accept(transcript,callContacts,null).text.equals("ఎవరికి కాల్ చేయాలి?")
+   &&recoverCall.state==ConversationEngine.State.CONTACT,"unresolved call transcript asks who: "+transcript);
+  check(recoverCall.accept("yes",callContacts,null).effect!=ConversationEngine.Effect.CALL,"yes cannot place an unresolved call");
+  check(recoverCall.accept("Demo Recipient",callContacts,null).text.contains("Demo Recipient")
+   &&recoverCall.state==ConversationEngine.State.CONFIRM,"contact supplied after re-prompt still requires confirmation");
+ }
+ recoverCall.begin();recoverCall.accept("call",callContacts,null);
+ check(recoverCall.accept("Unknown Test Contact",callContacts,null).text.contains("ఆ పేరు దొరకలేదు"),"unknown name supplied separately still says no match");
+ recoverCall.begin();recoverCall.accept("call Demo Recipient",callContacts,null);
+ check(recoverCall.accept("phone chay",callContacts,null).text.equals("ఎవరికి కాల్ చేయాలి?"),"unresolved new call clears pending recipient");
+ check(recoverCall.accept("yes",callContacts,null).effect!=ConversationEngine.Effect.CALL,"old recipient was not retained");
  ConversationEngine fuzzyCall=new ConversationEngine();fuzzyCall.begin();
  check(fuzzyCall.accept("నిఖిల్ ఎస్న్యూ కి కాల్ చేయి",joinedFull,null).effect==ConversationEngine.Effect.SPEAK&&fuzzyCall.state==ConversationEngine.State.CONFIRM,"fuzzy full name can suggest a call target but must wait for consent");
  check(OfflineSpeechTiming.quietTailMillis(600,100)==800,"keep early pauses between name parts");
