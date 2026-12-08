@@ -3,16 +3,16 @@ import android.Manifest;import android.app.*;import android.os.*;import android.
 public class MainActivity extends Activity {
  private OfflineTeluguSpeech offlineSpeech;
  private boolean useOfflineSpeech;
- private OfflineTurn offlineTurn;
+ private OfflineTurn offlineTurn,lastRecognizedOfflineTurn;
  private static final class OfflineTurn {
   final long started=SystemClock.elapsedRealtime();
   long ready=-1,captureStart=-1,captureEnd=-1,decodeEnd=-1,dispatch=-1,feedback=-1;
   String state="Preparing";
-  boolean terminal;
+  boolean terminal,primed;
   String numeric(){
    return "Offline: "+state+"\nReady "+ms(ready,started)+" · capture "+ms(captureEnd,captureStart)
     +" · decode "+ms(decodeEnd,captureEnd)+" · reply "+ms(feedback,started)
-    +" · elapsed "+ms(dispatch,started);
+    +" · elapsed "+ms(dispatch,started)+"\nModel prewarmed: "+(primed?"yes":"no");
   }
   private static String ms(long end,long begin){return end<0||begin<0?"—":(end-begin)+" ms";}
  }
@@ -57,11 +57,11 @@ public class MainActivity extends Activity {
   int token=++generation;clearRecognizer();mascotState("preparing");status.setText("Offline Telugu సిద్ధమవుతోంది...");
   OfflineTurn turn=new OfflineTurn();offlineTurn=turn;
   offlineSpeech.listen(new OfflineTeluguSpeech.Listener(){
-   public void ready(){long t=SystemClock.elapsedRealtime();main.post(()->{if(!currentOfflineTurn(token))return;turn.ready=t;turn.state="Ready";mascotState("listening");status.setText("బీప్ తర్వాత మాట్లాడండి...");if(readyTone!=null)readyTone.startTone(android.media.ToneGenerator.TONE_PROP_ACK,140);surface.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);});}
+   public void ready(){long t=SystemClock.elapsedRealtime();boolean primed=offlineSpeech.isFirstDecodePrimed();main.post(()->{if(!currentOfflineTurn(token))return;turn.ready=t;turn.primed=primed;turn.state="Ready";mascotState("listening");status.setText("బీప్ తర్వాత మాట్లాడండి...");if(readyTone!=null)readyTone.startTone(android.media.ToneGenerator.TONE_PROP_ACK,140);surface.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);});}
    public void capturing(){long t=SystemClock.elapsedRealtime();main.post(()->{if(currentOfflineTurn(token)){turn.captureStart=t;turn.state="Listening";}});}
    public void captureEnded(){long t=SystemClock.elapsedRealtime();main.post(()->{if(currentOfflineTurn(token)){turn.captureEnd=t;turn.state="Capture ended";}});}
    public void decoding(){main.post(()->{if(currentOfflineTurn(token)){turn.state="Decoding";mascotState("preparing");status.setText("అర్థం చేసుకుంటున్నాను...");}});}
-   public void result(String text){long t=SystemClock.elapsedRealtime();main.post(()->{if(!currentOfflineTurn(token))return;turn.state=text.isEmpty()?"No speech":"Recognized";turn.terminal=true;turn.dispatch=SystemClock.elapsedRealtime();if(!text.isEmpty())turn.decodeEnd=t;alternatives=Collections.emptyList();if(text.isEmpty()){stop();status.setText("Speech not clear. Tap and speak after the beep.");return;}firstListen=false;silentRestarts=0;listenDeadline=0;handle(text);});}
+   public void result(String text){long t=SystemClock.elapsedRealtime();main.post(()->{if(!currentOfflineTurn(token))return;turn.state=text.isEmpty()?"No speech":"Recognized";turn.terminal=true;turn.dispatch=SystemClock.elapsedRealtime();if(!text.isEmpty()){turn.decodeEnd=t;lastRecognizedOfflineTurn=turn;}alternatives=Collections.emptyList();if(text.isEmpty()){stop();status.setText("Speech not clear. Tap and speak after the beep.");return;}firstListen=false;silentRestarts=0;listenDeadline=0;handle(text);});}
    public void busy(){main.post(()->endOfflineTurn(token,turn,"Previous decode busy","Previous offline recognition is still finishing. Try again shortly."));}
    public void failure(){main.post(()->endOfflineTurn(token,turn,"Failed","Offline speech unavailable. Check microphone permission or switch off Offline Telugu."));}
   });
@@ -331,7 +331,7 @@ public class MainActivity extends Activity {
  return true;
  }
  void testReadyTone(){if(readyTone!=null)readyTone.startTone(android.media.ToneGenerator.TONE_PROP_ACK,350);new AlertDialog.Builder(this).setTitle("Listening beep test").setMessage("Use the phone media volume buttons to adjust the beep. Bluetooth or headphones may change where the sound is heard.").setPositiveButton("Play again",(d,w)->testReadyTone()).setNegativeButton("Close",null).show();}
- void diagnostics(){LinearLayout l=new LinearLayout(this);l.setOrientation(1);TextView info=new TextView(this);info.setText(offlineTurn==null?"No offline speech attempt yet.":offlineTurn.numeric());EditText q=new EditText(this);q.setHint("Test saved name, e.g. Daddy");Button check=new Button(this);check.setText("Search contacts (no call)");l.addView(info);l.addView(q);l.addView(check);check.setOnClickListener(v->{try{List<ContactMatcher.Entry> c=new ContactRepository(this,getPreferences(0)).load();List<ContactMatcher.Entry> m=ContactMatcher.find(q.getText().toString(),c);StringBuilder s=new StringBuilder("Phone contact rows: "+c.size()+"\nMatches: "+m.size()+"\n");for(ContactMatcher.Entry e:m)s.append(e.name).append("\n");info.setText(s);}catch(Exception ex){info.setText("Contact read failed: "+ex.getClass().getSimpleName());}});ScrollView scroll=new ScrollView(this);scroll.addView(l);new AlertDialog.Builder(this).setTitle("Local contact diagnostics").setView(scroll).setPositiveButton("Close",null).show();}
+ void diagnostics(){LinearLayout l=new LinearLayout(this);l.setOrientation(1);TextView info=new TextView(this);OfflineTurn timing=lastRecognizedOfflineTurn!=null?lastRecognizedOfflineTurn:offlineTurn;info.setText(timing==null?"No offline speech attempt yet.":"Last "+(timing==lastRecognizedOfflineTurn?"recognized command":"attempt")+"\n"+timing.numeric()+(offlineTurn!=timing&&offlineTurn!=null?"\n\nLatest attempt: "+offlineTurn.numeric():""));EditText q=new EditText(this);q.setHint("Test saved name, e.g. Daddy");Button check=new Button(this);check.setText("Search contacts (no call)");l.addView(info);l.addView(q);l.addView(check);check.setOnClickListener(v->{try{List<ContactMatcher.Entry> c=new ContactRepository(this,getPreferences(0)).load();List<ContactMatcher.Entry> m=ContactMatcher.find(q.getText().toString(),c);StringBuilder s=new StringBuilder("Phone contact rows: "+c.size()+"\nMatches: "+m.size()+"\n");for(ContactMatcher.Entry e:m)s.append(e.name).append("\n");info.setText(s);}catch(Exception ex){info.setText("Contact read failed: "+ex.getClass().getSimpleName());}});ScrollView scroll=new ScrollView(this);scroll.addView(l);new AlertDialog.Builder(this).setTitle("Local contact diagnostics").setView(scroll).setPositiveButton("Close",null).show();}
  void alias(){LinearLayout l=new LinearLayout(this);l.setOrientation(1);EditText a=new EditText(this),n=new EditText(this);a.setHint("Spoken name e.g. మా అబ్బాయి");n.setHint("Exact saved contact name");l.addView(a);l.addView(n);new AlertDialog.Builder(this).setTitle("Relationship alias").setView(l).setPositiveButton("Save",(d,w)->{String k=IntentParser.norm(a.getText().toString()),v=n.getText().toString().trim();if(!k.isEmpty()&&!v.isEmpty())getPreferences(0).edit().putString("alias:"+k,v).apply();}).setNegativeButton("Cancel",null).show();}
  @Override protected void onResume(){super.onResume();foreground=true;if(useOfflineSpeech)offlineSpeech.prewarm();resumePending();}@Override protected void onPause(){foreground=false;if(!permissionInFlight)stop();super.onPause();}@Override protected void onDestroy(){stop();offlineSpeech.close();messageWorker.shutdownNow();if(mascotMotion!=null)mascotMotion.cancel();main.removeCallbacksAndMessages(null);if(translator!=null)translator.close();if(tts!=null)tts.shutdown();if(readyTone!=null){readyTone.release();readyTone=null;}super.onDestroy();}
 }

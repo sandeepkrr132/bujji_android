@@ -45,14 +45,19 @@ final class OfflineTeluguSpeech {
     }
 
     private boolean warmRequested;
+    private volatile boolean firstDecodePrimed;
 
-    /** Loads only model weights; the microphone is never started here. */
+    boolean isFirstDecodePrimed() { return firstDecodePrimed; }
+
+    /** Initializes the model and runs a silent first decode without opening the microphone. */
     void prewarm() {
         if (closed || warmRequested) return;
         warmRequested = true;
         worker.execute(() -> {
             try {
                 prepare();
+                // A listen already queued gets priority over optional warm-up work.
+                if (!running.get()) primeFirstDecode();
             } catch (RuntimeException | LinkageError ignored) {
                 // The first explicit listen reports an actionable error.
             }
@@ -69,6 +74,18 @@ final class OfflineTeluguSpeech {
             config.getModelConfig().setNumThreads(3);
             config.getModelConfig().setProvider("cpu");
             recognizer = new OfflineRecognizer(assets, config);
+        }
+    }
+
+    private void primeFirstDecode() {
+        OfflineStream stream = recognizer.createStream();
+        try {
+            // Synthetic, in-memory zero samples. No microphone, transcription or command dispatch.
+            stream.acceptWaveform(new float[RATE / 2], RATE);
+            recognizer.decode(stream);
+            firstDecodePrimed = true;
+        } finally {
+            stream.release();
         }
     }
 
