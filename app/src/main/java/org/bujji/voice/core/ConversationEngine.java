@@ -4,8 +4,12 @@ public final class ConversationEngine {
  public enum State {COMMAND, CONTACT, CHOICE, CONFIRM}
  public enum Effect {SPEAK, CALL, END}
  public static final class Reply {public final Effect effect;public final String text,number;Reply(Effect e,String t,String n){effect=e;text=t;number=n;}}
- public State state=State.COMMAND; private ContactMatcher.Entry selected;private List<ContactMatcher.Entry> choices=Collections.emptyList();private int attempts;private String lastMessage;
- public void reset(){state=State.COMMAND;selected=null;choices=Collections.emptyList();attempts=0;lastMessage=null;}
+ public State state=State.COMMAND; private ContactMatcher.Entry selected;private List<ContactMatcher.Entry> choices=Collections.emptyList();private int attempts;private String lastMessage; private boolean callFollowUp;
+ public static final String CALL_CANCELLED="సరే, కాల్ చేయలేదు. ఇంకేమైనా చేయాలా?";
+ public void reset(){state=State.COMMAND;selected=null;choices=Collections.emptyList();attempts=0;lastMessage=null;callFollowUp=false;}
+ public boolean awaitingCallFollowUp(){return callFollowUp;}
+ public boolean callInProgress(){return state==State.CONTACT||state==State.CHOICE||state==State.CONFIRM;}
+ public Reply cancelCall(){reset();callFollowUp=true;return say(CALL_CANCELLED);}
  private Reply say(String t){return new Reply(Effect.SPEAK,t,null);}
  private Reply end(String t){reset();return new Reply(Effect.END,t,null);}
  public Reply begin(){reset();return say("నమస్కారం, నేను బుజ్జిని. ఫోన్ చేయాలా, మెసేజ్ చదవాలా? బీప్ వచ్చిన తర్వాత మాట్లాడండి.");}
@@ -18,10 +22,12 @@ public final class ConversationEngine {
   if(ContactMatcher.score(q,e.name)>=95)return true;
   return e.aliases.stream().anyMatch(alias->ContactMatcher.score(q,alias)>=95);
  }
- public Reply retry(){if(++attempts>=2)return end("స్పష్టంగా వినిపించలేదు. అవసరమైతే మళ్ళీ నొక్కండి.");switch(state){case CONTACT:return say("ఎవరికి కాల్ చేయాలి? పేరు చెప్పండి.");case CHOICE:return say(choices.size()==2?"మొదటిది లేదా రెండోది చెప్పండి.":"మొదటిది, రెండోది లేదా మూడోది చెప్పండి.");case CONFIRM:return say("అవునా, వద్దా?");default:return say("ఫోన్ చేయాలా, మెసేజ్ చదవాలా?");}}
+ public Reply retry(){if(++attempts>=2)return end("స్పష్టంగా వినిపించలేదు. అవసరమైతే మళ్ళీ నొక్కండి.");if(callFollowUp)return say("ఇంకేమైనా చేయాలా? లేకపోతే వద్దు చెప్పండి.");switch(state){case CONTACT:return say("ఎవరికి కాల్ చేయాలి? పేరు చెప్పండి.");case CHOICE:return say(choices.size()==2?"మొదటిది లేదా రెండోది చెప్పండి.":"మొదటిది, రెండోది లేదా మూడోది చెప్పండి.");case CONFIRM:return say("అవునా, వద్దా?");default:return say("ఫోన్ చేయాలా, మెసేజ్ చదవాలా?");}}
  public Reply accept(String raw,List<ContactMatcher.Entry> contacts,String message){
  IntentParser.Intent in=IntentParser.parse(raw);String s=IntentParser.norm(raw);
- if(in.kind==IntentParser.Kind.STOP||in.kind==IntentParser.Kind.NO)return end("సరే.");
+ if(in.kind==IntentParser.Kind.STOP)return end("సరే.");
+ if(in.kind==IntentParser.Kind.NO)return callInProgress()?cancelCall():end("సరే.");
+ if(in.kind==IntentParser.Kind.CALL||in.kind==IntentParser.Kind.READ||in.kind==IntentParser.Kind.REPEAT)callFollowUp=false;
  if(in.kind==IntentParser.Kind.CALL&&in.query.isEmpty()){reset();return askContact();}
  if(state==State.CONFIRM){if(in.kind==IntentParser.Kind.YES&&selected!=null){String n=selected.number;reset();return new Reply(Effect.CALL,"సరే, ఫోన్ చేస్తున్నాను.",n);}if(in.kind==IntentParser.Kind.CALL&&!in.query.isEmpty()){selected=null;attempts=0;return lookup(in.query,contacts,true);}return retry();}
  if(in.kind==IntentParser.Kind.CALL){attempts=0;return lookup(in.query,contacts,true);}

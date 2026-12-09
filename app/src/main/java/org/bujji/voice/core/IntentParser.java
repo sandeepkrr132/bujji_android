@@ -14,7 +14,7 @@ public final class IntentParser {
  public static String stripSuffix(String s){return norm(s).replaceFirst("(గారికి|గారిని|గారు|కి|కు|gariki|garu|\\s+ki|\\s+ku)$","").trim();}
  public static Intent parse(String raw){
  String s=normalizeCommand(raw).replaceFirst("^(hey bujji|hi bujji|బుజ్జి|bujji|హే బుజ్జి)\\s*","").trim();
- if(one(s,"ఆపు","ఆపండి","stop","cancel","క్యాన్సిల్","చాలు"))return new Intent(Kind.STOP,"");
+ if(one(s,"ఆపు","ఆపండి","stop","cancel","క్యాన్సిల్","చాలు","ఇంకేం వద్దు","ఇంకేం కావద్దు","ఇంకేమీ వద్దు","ఇంకా వద్దు","ఇంకేమైనా వద్దు","inkem vaddu","inka vaddu","inkemi vaddu","nothing else","no thanks","that is all"))return new Intent(Kind.STOP,"");
  if(one(s,"వద్దు","వద్దండి","కాదు","no","vaddu","ledu","లేదు"))return new Intent(Kind.NO,"");
  if(one(s,"అవును","ఔను","అవునండి","yes","avunu","సరే","sare"))return new Intent(Kind.YES,"");
  if(one(s,"మళ్ళీ","మళ్లీ","మళ్ళీ చదువు","మళ్లీ చదువు","మళ్ళీ చెప్పు","repeat","read again","malli chaduvu"))return new Intent(Kind.REPEAT,"");

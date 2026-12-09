@@ -62,6 +62,27 @@ public final class VoiceQaInstrumentation extends Instrumentation {
                 check(engine.state==ConversationEngine.State.CONTACT
                       &&!speech.last.contains("చేస్తున్నాను"),"yes never dials without a name");
             }
+            for(boolean offline:new boolean[]{false,true}) {
+                put(app,"useOfflineSpeech",offline);
+                engine.reset();
+                ConversationEngine.Reply confirmation=engine.accept("call Demo Alpha",Collections.singletonList(
+                    new org.bujji.voice.core.ContactMatcher.Entry("qa","Demo Alpha","7000003001","",null)),null);
+                check(engine.state==ConversationEngine.State.CONFIRM && confirmation.number==null,"fake callee awaits confirmation");
+                app.handle("vaddu");
+                check(engine.state==ConversationEngine.State.COMMAND && engine.awaitingCallFollowUp()
+                    && ConversationEngine.CALL_CANCELLED.equals(speech.last),"call cancellation asks what else");
+                app.handle("yes");
+                check(!speech.last.contains("చేస్తున్నాను"),"follow-up yes cannot dial cancelled callee");
+                app.handle("inkem vaddu");
+                check(!engine.awaitingCallFollowUp() && "సరే.".equals(speech.last),"explicit finish ends follow-up");
+                put(app,"callbackNumber","7000003002");
+                app.handle("వద్దు");
+                check(get(app,"callbackNumber")==null && ConversationEngine.CALL_CANCELLED.equals(speech.last),"dismiss callback and clear number");
+                app.handle("phone chei");
+                check(engine.state==ConversationEngine.State.CONTACT && "ఎవరికి కాల్ చేయాలి?".equals(speech.last),"accept fresh command without tap");
+                app.handle("stop");
+                check(engine.state==ConversationEngine.State.COMMAND && !engine.awaitingCallFollowUp(),"stop ends pending call");
+            }
             engine.reset();
             put(app,"alternatives",Arrays.asList("phone Anu","phone chei"));
             app.handle("phone Anu");
