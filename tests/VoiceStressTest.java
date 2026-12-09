@@ -32,6 +32,16 @@ public final class VoiceStressTest {
             check(e.accept("yes",CONTACTS,null).effect!=ConversationEngine.Effect.CALL,"no duplicate call");
             calls+=3;
         }
+        for(String q:Arrays.asList("wifey message chadivu","wifey message చదువు","వైఫీ మిసేజ్ చదువు","wife sms chadivu")){
+            List<SpokenSender.Request> req=SpokenSender.requests(q,Arrays.asList("Demo Alpha message chaduvu"));
+            check(!req.isEmpty()&&RelationshipMeaning.wifeNickname(req.get(0).query.person)
+                    &&req.stream().allMatch(x->RelationshipMeaning.wifeNickname(x.query.person)), "mixed-script nickname stays sender-scoped: "+q);
+        }
+        check(SpokenSender.find(Collections.singletonList("wife"),CONTACTS).isEmpty(),"unlinked wife nickname never guesses a sender");
+        ContactMatcher.Entry w=new ContactMatcher.Entry("w","Wifey","7000003005","",null);
+        List<SpokenSender.Match> matched=SpokenSender.find(Collections.singletonList("వైఫీ"),Collections.singletonList(w));
+        check(matched.size()==1&&matched.get(0).needsConfirmation,"spouse recognition variant requires confirmation");
+        check(!SpokenSender.find(Collections.singletonList("wifey"),Collections.singletonList(w)).get(0).needsConfirmation,"exact saved nickname");
         check(SenderIdentity.sameNumber("+91 (70000) 03001","7000003001"),"India number formats");
         check(!SenderIdentity.sameNumber("FLOWERS","3569377"),"alphanumeric sender ID cannot masquerade as a number");
         check(!SenderIdentity.matchesNotification(new MessageSession.Item("sms","Demo Alpha","Fake same label",0),false,"7000003001","Demo Alpha"),"SMS requires number, not title");

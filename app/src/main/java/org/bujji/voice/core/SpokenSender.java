@@ -11,7 +11,7 @@ public final class SpokenSender {
   Request(HistoryQuery q,boolean readNow){this.query=q;this.readNow=readNow;}
  }
  private static final Pattern EXPLICIT=Pattern.compile(
-  "^(?:read\\s+(?:the\\s+)?(?:sms|messages?|whatsapp messages?)\\s+from\\s+(.+)|(.+?)\\s+(?:నుంచి\\s+|నుండి\\s+)?(?:sms|ఎస్ ఎం ఎస్|ఎస్ఎంఎస్|వాట్సాప్ మెసేజ్(?:లు)?|whatsapp messages?)\\s+(?:చదువు|చదవండి|చెప్పు|chaduvu|cheppu|read))$");
+  "^(?:read\\s+(?:the\\s+)?(?:sms|messages?|whatsapp messages?)\\s+from\\s+(.+)|(.+?)\\s+(?:నుంచి\\s+|నుండి\\s+)?(?:sms|ఎస్ ఎం ఎస్|ఎస్ఎంఎస్|వాట్సాప్ మెసేజ్(?:లు)?|whatsapp messages?)\\s+(?:చదువు|చదవండి|చదివి|చెప్పు|chaduvu|chadivu|chadivi|chadhuvu|cheppu|read))$");
  private static Request parse(String raw){
   String s=IntentParser.normalizeCommand(raw).replaceFirst("^(?:బుజ్జి|bujji)\\s+","");
   Matcher m=EXPLICIT.matcher(s);
@@ -34,6 +34,7 @@ public final class SpokenSender {
   for(String alt:alternatives){
    Request q=parse(alt);
    if(q==null)continue;
+   if(first!=null&&RelationshipMeaning.wifeNickname(first.query.person)&&!RelationshipMeaning.wifeNickname(q.query.person))continue;
    if(first!=null&&(q.query.whatsapp!=first.query.whatsapp||q.query.unread!=first.query.unread||!q.query.day.equals(first.query.day)))continue;
    if(first==null&&(in.query.equals("whatsapp")!=q.query.whatsapp||
        (topHistory!=null&&(q.query.unread!=topHistory.unread||!q.query.day.equals(topHistory.day)))))continue;
@@ -82,6 +83,16 @@ public final class SpokenSender {
   for(String raw:names){
    String name=IntentParser.stripSuffix(raw);
    if(name.isEmpty())continue;
+   // Relationship nicknames never guess a person's identity from similar letters.
+   // Saved/assigned variants are suggestions and require confirmation.
+   if(RelationshipMeaning.wifeNickname(name)){
+    for(ContactMatcher.Entry c:contacts){
+     boolean exact=name.equals(IntentParser.norm(c.name))||c.aliases.stream().anyMatch(a->name.equals(IntentParser.norm(a)));
+     if(exact)add(hits,c,!primaryIsNamed,3);
+     else if(RelationshipMeaning.wifeNickname(c.name)||c.aliases.stream().anyMatch(RelationshipMeaning::wifeNickname))add(hits,c,true,1);
+    }
+    continue;
+   }
    boolean strong=false;
    for(ContactMatcher.Entry c:contacts){
     int confidence=score(name,c);

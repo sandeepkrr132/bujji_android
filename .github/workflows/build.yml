@@ -60,13 +60,13 @@ jobs:
         with:
           name: Android-release-tools
           path: release-tools/
-      - name: Download previous Alpha 22 CI APK for upgrade test
+      - name: Download previous Alpha 23 CI APK for upgrade test
         continue-on-error: true
         uses: actions/download-artifact@v4
         with:
           name: Bujji-APK
           path: baseline-apk
-          run-id: '48124731303'
+          run-id: '48300469865'
           github-token: ${{ github.token }}
       - name: Verify APK upgrade, activity routes and offline native decode on Android 35
         timeout-minutes: 12

@@ -32,12 +32,12 @@ ci_sign "$probe" "$RUNNER_TEMP/bujji-probe.apk"
 if [[ -s "${BASELINE_APK:-}" ]]; then
   ci_sign "$BASELINE_APK" "$RUNNER_TEMP/bujji-previous.apk"
   adb install -g "$RUNNER_TEMP/bujji-previous.apk"
-  adb shell dumpsys package org.bujji.voice | grep -F 'versionCode=40' >/dev/null
+  adb shell dumpsys package org.bujji.voice | grep -F 'versionCode=41' >/dev/null
   adb install -r -g "$RUNNER_TEMP/bujji-latest.apk"
   expected=$("$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$latest" | awk -F"'" 'NR==1{print $4}')
-  [[ "$expected" =~ ^[0-9]+$ ]] && (( expected > 40 ))
+  [[ "$expected" =~ ^[0-9]+$ ]] && (( expected > 41 ))
   adb shell dumpsys package org.bujji.voice | grep -E "versionCode=${expected}([[:space:]]|$)" >/dev/null
-  echo "APK 40 -> $expected Android update passed with CI test signing key"
+  echo "APK 41 -> $expected Android update passed with CI test signing key"
 else
   adb install -g "$RUNNER_TEMP/bujji-latest.apk"
 fi
@@ -60,5 +60,6 @@ def height(n):
     return y2-y1
 assert labels and height(labels[0])>0,"Large-text start button must remain discoverable and visible"
 assert any(n.get("content-desc")=="Caregiver settings" for n in buttons),"Settings button must have an accessible name"
+assert any("ఏం విన్నది?" in n.get("text","") and height(n)>0 for n in buttons),"Voice trace button visible at large text"
 print("Large-text home: start button visible and caregiver settings labelled")
 PYUI

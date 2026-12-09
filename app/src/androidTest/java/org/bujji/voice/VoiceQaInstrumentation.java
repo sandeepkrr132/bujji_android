@@ -91,6 +91,14 @@ public final class VoiceQaInstrumentation extends Instrumentation {
             app.messageSpeakOriginal("కృత్రిమ పరీక్ష");
             check(FakeSpeech.INSTALLED.equals(speech.voice) && "కృత్రిమ పరీక్ష".equals(speech.last),
                     "message playback skips missing and network Telugu voices");
+            engine.reset();put(app,"useOfflineSpeech",false);
+            app.handle("wifey message chadivu");
+            check("wifey message chadivu".equals(get(app,"traceHeard"))
+                  &&"SMS · పేరు: wifey".equals(get(app,"traceAction")),"trace separates heard words from named SMS route");
+            app.onlineMiss(true,true);
+            check(get(app,"sr")==null && speech.last.contains("మళ్ళీ నొక్కి")
+                    &&!((String)get(app,"traceMiss")).isEmpty(),"initial provider miss requires an explicit retry");
+            check("wifey message chadivu".equals(get(app,"traceHeard")),"no-speech retry doesn't erase last transcript");
             check(PhoneHistory.same("+91 7000003001","7000003001")
                     &&!PhoneHistory.same("FLOWERS","3569377")
                     &&!PhoneHistory.same("7000003001","7000003002"),"SMS identity is an actual matching number");

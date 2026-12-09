@@ -6,6 +6,7 @@ public final class RelationshipMeaning {
  private static String key(String s){return ContactMatcher.phonetic(s).replaceAll("\\s+","");}
  private static void group(String id,String label,String... aliases){labels.put(id,label);meanings.put(key(label),id);for(String a:aliases)meanings.put(key(a),id);}
  public static Set<String> keys(String raw){Set<String> out=new HashSet<>();String n=IntentParser.norm(raw);for(String s:new String[]{n,IntentParser.stripSuffix(n),n.replaceFirst("(కి|కు|క్కి|క్కు|ki|ku)$","")}){String k=key(s);if(k.isEmpty())continue;out.add("text:"+k);String id=meanings.get(k);if(id!=null)out.add("relation:"+id);}return out;}
+ public static boolean wifeNickname(String raw){return keys(raw).contains("relation:wife")||Arrays.asList("wifey","wify","వైఫ్","వైఫీ","వైఫి").contains(IntentParser.stripSuffix(raw));}
  public static String spoken(String raw){String id=meanings.get(key(raw));return id==null?raw:labels.get(id);}
  private RelationshipMeaning(){}
 }
