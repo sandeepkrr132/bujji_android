@@ -32,12 +32,12 @@ ci_sign "$probe" "$RUNNER_TEMP/bujji-probe.apk"
 if [[ -s "${BASELINE_APK:-}" ]]; then
   ci_sign "$BASELINE_APK" "$RUNNER_TEMP/bujji-previous.apk"
   adb install -g "$RUNNER_TEMP/bujji-previous.apk"
-  adb shell dumpsys package org.bujji.voice | grep -F 'versionCode=41' >/dev/null
+  adb shell dumpsys package org.bujji.voice | grep -F 'versionCode=42' >/dev/null
   adb install -r -g "$RUNNER_TEMP/bujji-latest.apk"
   expected=$("$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$latest" | awk -F"'" 'NR==1{print $4}')
-  [[ "$expected" =~ ^[0-9]+$ ]] && (( expected > 41 ))
+  [[ "$expected" =~ ^[0-9]+$ ]] && (( expected > 42 ))
   adb shell dumpsys package org.bujji.voice | grep -E "versionCode=${expected}([[:space:]]|$)" >/dev/null
-  echo "APK 41 -> $expected Android update passed with CI test signing key"
+  echo "APK 42 -> $expected Android update passed with CI test signing key"
 else
   adb install -g "$RUNNER_TEMP/bujji-latest.apk"
 fi

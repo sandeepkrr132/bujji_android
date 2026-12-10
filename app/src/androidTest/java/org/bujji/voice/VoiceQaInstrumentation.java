@@ -29,6 +29,7 @@ public final class VoiceQaInstrumentation extends Instrumentation {
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
             MainActivity target = app;
             runOnMainSync(() -> exerciseActivity(target));
+            exerciseWelcome(target);
             OfflineTeluguSpeech local = new OfflineTeluguSpeech(getTargetContext().getAssets());
             try {
                 local.prewarm();
@@ -107,6 +108,45 @@ public final class VoiceQaInstrumentation extends Instrumentation {
         }
     }
 
+    private void exerciseWelcome(MainActivity app) throws InterruptedException {
+        TextToSpeech original=(TextToSpeech)get(app,"tts");
+        FakeSpeech speech=new FakeSpeech();
+        java.util.concurrent.CountDownLatch began=new java.util.concurrent.CountDownLatch(1);
+        android.content.SharedPreferences prefs=app.getPreferences(0);
+        boolean hadPreference=prefs.contains(MainActivity.WELCOME_DONE);
+        boolean prior=prefs.getBoolean(MainActivity.WELCOME_DONE,false);
+        try {
+            runOnMainSync(()->{
+                put(app,"tts",speech);put(app,"useOfflineSpeech",false);put(app,"active",true);
+                prefs.edit().remove(MainActivity.WELCOME_DONE).commit();
+                app.startVoiceWelcome(began::countDown);
+                check(MainActivity.VOICE_WELCOME.equals(speech.last)&&began.getCount()==1,"intro spoken before starting the mic");
+                check(!prefs.getBoolean(MainActivity.WELCOME_DONE,false),"no persistence until intro completed");
+                speech.listener.onDone(speech.lastId);
+            });
+            check(began.await(5,java.util.concurrent.TimeUnit.SECONDS),"mic opens after intro and guard delay");
+            runOnMainSync(()->{
+                check(prefs.getBoolean(MainActivity.WELCOME_DONE,false),"intro completed and recorded");
+                speech.last="";
+                boolean[] direct={false};
+                app.startVoiceWelcome(()->direct[0]=true);
+                check(direct[0]&&speech.last.isEmpty(),"subsequent session goes directly to mic without greeting");
+                int token=(Integer)get(app,"generation");
+                check(app.signalMicReady(token),"current ready callback emits cue");
+                check(!app.signalMicReady(token)&&!app.signalMicReady(token-1),"no duplicate or stale readiness cue");
+                app.stop();
+                check(!app.signalMicReady((Integer)get(app,"generation")),"no cue while stopped");
+            });
+        } finally {
+            runOnMainSync(()->{
+                app.stop();put(app,"tts",original);
+                android.content.SharedPreferences.Editor e=prefs.edit();
+                if(hadPreference)e.putBoolean(MainActivity.WELCOME_DONE,prior);else e.remove(MainActivity.WELCOME_DONE);
+                e.commit();speech.shutdown();
+            });
+        }
+    }
+
     private static void check(boolean value,String what) { if(!value)throw new AssertionError(what); }
     private static Object get(MainActivity app,String name) {
         try {Field f=MainActivity.class.getDeclaredField(name);f.setAccessible(true);return f.get(app);}
@@ -124,11 +164,13 @@ public final class VoiceQaInstrumentation extends Instrumentation {
         static final Voice NETWORK = new Voice("network",TE,300,300,true,Collections.emptySet());
         static final Voice INSTALLED = new Voice("installed",TE,300,300,false,Collections.emptySet());
         Voice voice=NETWORK;
-        String last="";
+        String last="",lastId="";
+        android.speech.tts.UtteranceProgressListener listener;
         FakeSpeech() {super(VoiceQaInstrumentation.this.getTargetContext(),status -> {});}
         @Override public Set<Voice> getVoices(){return new LinkedHashSet<>(Arrays.asList(MISSING,NETWORK,INSTALLED));}
         @Override public Voice getVoice(){return voice;}
         @Override public int setVoice(Voice v){if(MISSING.equals(v))return ERROR;voice=v;return SUCCESS;}
-        @Override public int speak(CharSequence text,int mode,Bundle params,String id){last=text.toString();return SUCCESS;}
+        @Override public int setOnUtteranceProgressListener(android.speech.tts.UtteranceProgressListener l){listener=l;return SUCCESS;}
+        @Override public int speak(CharSequence text,int mode,Bundle params,String id){last=text.toString();lastId=id;return SUCCESS;}
     }
 }
