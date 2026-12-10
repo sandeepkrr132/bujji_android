@@ -6,8 +6,22 @@ public class MainActivity extends Activity {
  private OfflineTurn offlineTurn,lastRecognizedOfflineTurn;
  // Only the latest completed voice attempt, in memory. Never contains SMS bodies.
  private String traceMode="",traceHeard="",traceAction="",traceDetail="",traceMiss="";
- static final String WELCOME_DONE="voiceWelcomeCompleted";
- static final String VOICE_WELCOME="హాయ్, నేను బుజ్జిని. బీప్ వినగానే మాట్లాడండి. నేను కాల్ చేయగలను, మెసేజ్ చదవగలను.";
+ static final String VOICE_WELCOME="నమస్కారం, నేను బుజ్జిని. బీప్ వినగానే మాట్లాడండి. నేను కాల్ చేయగలను, మెసేజ్ చదవగలను.";
+ private boolean welcomeDue=true,firstOnlineRecoveryUsed;
+ static final long ONLINE_CUE_GUARD_MS=350, ONLINE_REARM_MS=150;
+ static final class OnlineTurn {
+  final long start;
+  long ready=-1, speech=-1, cue=-1;
+  OnlineTurn(long start){this.start=start;}
+  boolean shouldWaitForCue(){return ready>=0&&speech<0&&cue<0;}
+  boolean earlyDrop(long now){
+   long base=ready<0?start:ready;
+   if(now<base||now-base>1300)return false;
+   if(speech<0)return true;
+   // A blip starting during the played cue can be the speaker, not a user utterance.
+   return cue>=0&&speech>=cue&&speech-cue<=140&&now-cue<=450;
+  }
+ }
  private int readyCueGeneration=-1;
  static final String HEARD_BUTTON="బుజ్జి ఏం విన్నది?";
  private static final class OfflineTurn {
@@ -42,12 +56,12 @@ public class MainActivity extends Activity {
  void homeTap(){if(readingMessage)interruptMessage();else if(active||queued)stop();else start();}
  void mascotState(String state){if(mascot==null)return;if(mascotMotion!=null)mascotMotion.cancel();mascot.state(state);mascot.phase(0);if(stateLabel!=null)stateLabel.setText(state.equals("listening")?"వింటున్నాను…":state.equals("speaking")?"చెబుతున్నాను…":state.equals("preparing")?"సిద్ధమవుతున్నాను…":"మీకు ఏం సహాయం చేయాలి?");if(!state.equals("idle")){mascotMotion=android.animation.ValueAnimator.ofFloat(0f,1f);mascotMotion.setDuration(state.equals("speaking")?750:1300);mascotMotion.setRepeatCount(android.animation.ValueAnimator.INFINITE);mascotMotion.setRepeatMode(android.animation.ValueAnimator.REVERSE);mascotMotion.addUpdateListener(v->mascot.phase((Float)v.getAnimatedValue()));mascotMotion.start();}}
  void start(){mascotState("preparing");queued=true;surface.setText("సిద్ధమవుతున్నాను");status.setText("మైక్ సిద్ధమవుతోంది...");resumePending();}
- void resumePending(){if(!foreground||permissionInFlight)return;if(pendingTranscript!=null){String raw=pendingTranscript;pendingTranscript=null;if(granted(Manifest.permission.READ_CONTACTS)){active=true;handle(raw);}else{stop();status.setText("Contacts permission required.");}return;}if(!queued)return;if(!granted(Manifest.permission.RECORD_AUDIO)){permissionInFlight=true;requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO},1);return;}if(!granted(Manifest.permission.CALL_PHONE)){permissionInFlight=true;requestPermissions(new String[]{Manifest.permission.CALL_PHONE},3);return;}if(!granted(Manifest.permission.READ_CONTACTS)){permissionInFlight=true;requestPermissions(new String[]{Manifest.permission.READ_CONTACTS},2);return;}if(initFailed){stop();status.setText(useOfflineSpeech?"Install an offline Telugu text-to-speech voice in Android settings.":"Telugu voice unavailable. Open caregiver settings.");return;}if(!ready)return;if(useOfflineSpeech&&!selectInstalledTeluguVoice()){stop();status.setText("Install an offline Telugu text-to-speech voice in Android settings.");return;}if(!useOfflineSpeech&&!SpeechRecognizer.isRecognitionAvailable(this)){stop();status.setText("Speech recognition unavailable");return;}queued=false;active=true;surface.setText("ఆపడానికి నొక్కండి");if(resumeMessages&&messages.active()&&messageAccess()&&MessageListener.connected()){resumeMessages=false;messageRetries=0;promptMessage(messages.resumePrompt());}else{messages.clear();resumeMessages=false;firstListen=true;engine.reset();startVoiceWelcome(this::listen);}}
+ void resumePending(){if(!foreground||permissionInFlight)return;if(pendingTranscript!=null){String raw=pendingTranscript;pendingTranscript=null;if(granted(Manifest.permission.READ_CONTACTS)){active=true;handle(raw);}else{stop();status.setText("Contacts permission required.");}return;}if(!queued)return;if(!granted(Manifest.permission.RECORD_AUDIO)){permissionInFlight=true;requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO},1);return;}if(!granted(Manifest.permission.CALL_PHONE)){permissionInFlight=true;requestPermissions(new String[]{Manifest.permission.CALL_PHONE},3);return;}if(!granted(Manifest.permission.READ_CONTACTS)){permissionInFlight=true;requestPermissions(new String[]{Manifest.permission.READ_CONTACTS},2);return;}if(initFailed){stop();status.setText(useOfflineSpeech?"Install an offline Telugu text-to-speech voice in Android settings.":"Telugu voice unavailable. Open caregiver settings.");return;}if(!ready)return;if(useOfflineSpeech&&!selectInstalledTeluguVoice()){stop();status.setText("Install an offline Telugu text-to-speech voice in Android settings.");return;}if(!useOfflineSpeech&&!SpeechRecognizer.isRecognitionAvailable(this)){stop();status.setText("Speech recognition unavailable");return;}queued=false;active=true;surface.setText("ఆపడానికి నొక్కండి");if(resumeMessages&&messages.active()&&messageAccess()&&MessageListener.connected()){resumeMessages=false;messageRetries=0;promptMessage(messages.resumePrompt());}else{messages.clear();resumeMessages=false;firstListen=true;firstOnlineRecoveryUsed=false;engine.reset();startVoiceWelcome(this::listen);}}
  void startVoiceWelcome(Runnable beginListening){
-  if(getPreferences(0).getBoolean(WELCOME_DONE,false)){beginListening.run();return;}
+  if(!welcomeDue){beginListening.run();return;}
   speak(VOICE_WELCOME,()->{
    // A cancelled or failed intro does not count. Only TTS completion reaches here.
-   getPreferences(0).edit().putBoolean(WELCOME_DONE,true).apply();
+   welcomeDue=false;
    afterVoiceSpeech(beginListening);
   });
  }
@@ -100,7 +114,7 @@ public class MainActivity extends Activity {
   readyCueGeneration=token;
   mascotState("listening");
   status.setText("నేను వింటున్నాను. ఇప్పుడు మాట్లాడండి.");
-  if(readyTone!=null)readyTone.startTone(android.media.ToneGenerator.TONE_PROP_ACK,140);
+  if(readyTone!=null)readyTone.startTone(android.media.ToneGenerator.TONE_PROP_ACK,useOfflineSpeech?140:80);
   surface.performHapticFeedback(Build.VERSION.SDK_INT>=30?HapticFeedbackConstants.CONFIRM:HapticFeedbackConstants.LONG_PRESS);
   return true;
  }
@@ -150,7 +164,26 @@ public class MainActivity extends Activity {
   String notice=signalled?"స్పష్టంగా వినిపించలేదు. మళ్ళీ నొక్కి బీప్ తర్వాత మాట్లాడండి.":"మైక్ సిద్ధం కాలేదు. మళ్ళీ నొక్కండి.";
   speak(notice,()->{stop();status.setText(notice);});
  }
- void listen(){if(!active||!foreground)return;if(useOfflineSpeech){listenOffline();return;}mascotState("preparing");int token=++generation;clearRecognizer();status.setText("మైక్ సిద్ధమవుతోంది...");try{sr=SpeechRecognizer.createSpeechRecognizer(this);var listener=new RecognitionListener(){boolean signalled;public void onReadyForSpeech(Bundle b){if(active&&foreground&&generation==token&&!signalled){signalled=true;main.postDelayed(()->{if(active&&generation==token)onlineMiss(firstListen,true);},20000);signalMicReady(token);}}public void onBeginningOfSpeech(){}public void onRmsChanged(float f){}public void onBufferReceived(byte[] b){}public void onEndOfSpeech(){if(generation==token){mascotState("preparing");status.setText("అర్థం చేసుకుంటున్నాను...");}}public void onPartialResults(Bundle b){}public void onEvent(int i,Bundle b){}public void onError(int e){if(generation!=token)return;if(e==SpeechRecognizer.ERROR_NO_MATCH||e==SpeechRecognizer.ERROR_SPEECH_TIMEOUT){onlineMiss(firstListen,signalled);}else{failedTrace("ఆండ్రాయిడ్ వాయిస్ సేవ అందుబాటులో లేదు ("+e+").");if(messages.active()){pauseMessages();}else{stop();status.setText("Speech unavailable ("+e+"). Tap to retry.");}}}public void onResults(Bundle b){if(generation!=token||!active)return;ArrayList<String>a=b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);if(a==null||a.isEmpty()||a.get(0)==null||a.get(0).trim().isEmpty()){onlineMiss(firstListen,signalled);return;}firstListen=false;alternatives=new ArrayList<>(a);if((engine.state==ConversationEngine.State.CONFIRM||messages.active())&&IntentParser.parse(a.get(0)).kind==IntentParser.Kind.YES){for(String alt:a){IntentParser.Kind k=IntentParser.parse(alt).kind;if(k==IntentParser.Kind.NO||k==IntentParser.Kind.STOP){alternatives=Collections.emptyList();retryVoice();return;}}}handle(a.get(0));}};sr.setRecognitionListener(listener);Intent i=new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);i.putExtra(RecognizerIntent.EXTRA_LANGUAGE,SpokenSender.recognitionLocale(englishNameListen));i.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS,5);sr.startListening(i);main.postDelayed(()->{if(active&&generation==token&&!listener.signalled)onlineMiss(firstListen,false);},12000);}catch(Exception e){if(messages.active())pauseMessages();else{stop();status.setText("Microphone unavailable. Tap to retry.");}}}
+ void onlineReady(int token,OnlineTurn turn){
+  if(!active||!foreground||generation!=token||turn.ready>=0)return;
+  turn.ready=SystemClock.elapsedRealtime();
+  // Let a recognizer that immediately closes settle before telling the user to speak.
+  main.postDelayed(()->{
+   if(turn.shouldWaitForCue()&&signalMicReady(token))turn.cue=SystemClock.elapsedRealtime();
+  },ONLINE_CUE_GUARD_MS);
+  main.postDelayed(()->{if(active&&generation==token)onlineMiss(firstListen,true);},20000);
+ }
+ void onlineDrop(int token,OnlineTurn turn,Runnable rearm){
+  if(!active||!foreground||generation!=token)return;
+  if(firstListen&&!firstOnlineRecoveryUsed&&turn.earlyDrop(SystemClock.elapsedRealtime())){
+   firstOnlineRecoveryUsed=true;
+   int next=++generation;clearRecognizer();mascotState("preparing");status.setText("మైక్ మళ్ళీ సిద్ధమవుతోంది...");
+   main.postDelayed(()->{if(active&&foreground&&generation==next)rearm.run();},ONLINE_REARM_MS);
+   return;
+  }
+  onlineMiss(firstListen,turn.ready>=0);
+ }
+ void listen(){if(!active||!foreground)return;if(useOfflineSpeech){listenOffline();return;}mascotState("preparing");int token=++generation;clearRecognizer();status.setText("మైక్ సిద్ధమవుతోంది...");try{sr=SpeechRecognizer.createSpeechRecognizer(this);OnlineTurn turn=new OnlineTurn(SystemClock.elapsedRealtime());var listener=new RecognitionListener(){public void onReadyForSpeech(Bundle b){onlineReady(token,turn);}public void onBeginningOfSpeech(){if(active&&generation==token&&turn.speech<0)turn.speech=SystemClock.elapsedRealtime();}public void onRmsChanged(float f){}public void onBufferReceived(byte[] b){}public void onEndOfSpeech(){if(generation==token){mascotState("preparing");status.setText("అర్థం చేసుకుంటున్నాను...");}}public void onPartialResults(Bundle b){}public void onEvent(int i,Bundle b){}public void onError(int e){if(generation!=token)return;if(e==SpeechRecognizer.ERROR_NO_MATCH||e==SpeechRecognizer.ERROR_SPEECH_TIMEOUT){onlineDrop(token,turn,MainActivity.this::listen);}else{failedTrace("ఆండ్రాయిడ్ వాయిస్ సేవ అందుబాటులో లేదు ("+e+").");if(messages.active()){pauseMessages();}else{stop();status.setText("Speech unavailable ("+e+"). Tap to retry.");}}}public void onResults(Bundle b){if(generation!=token||!active)return;ArrayList<String>a=b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);if(a==null||a.isEmpty()||a.get(0)==null||a.get(0).trim().isEmpty()){onlineDrop(token,turn,MainActivity.this::listen);return;}firstListen=false;alternatives=new ArrayList<>(a);if((engine.state==ConversationEngine.State.CONFIRM||messages.active())&&IntentParser.parse(a.get(0)).kind==IntentParser.Kind.YES){for(String alt:a){IntentParser.Kind k=IntentParser.parse(alt).kind;if(k==IntentParser.Kind.NO||k==IntentParser.Kind.STOP){alternatives=Collections.emptyList();retryVoice();return;}}}handle(a.get(0));}};sr.setRecognitionListener(listener);Intent i=new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);i.putExtra(RecognizerIntent.EXTRA_LANGUAGE,SpokenSender.recognitionLocale(englishNameListen));i.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS,5);sr.startListening(i);main.postDelayed(()->{if(active&&generation==token&&turn.ready<0)onlineMiss(firstListen,false);},12000);}catch(Exception e){if(messages.active())pauseMessages();else{stop();status.setText("Microphone unavailable. Tap to retry.");}}}
  void handle(String raw){IntentParser.Intent intent=IntentParser.parse(raw);recordTrace(raw,intent);
  if((intent.kind==IntentParser.Kind.NO||intent.kind==IntentParser.Kind.STOP)
      &&(engine.callInProgress()||engine.awaitingCallFollowUp()||callbackNumber!=null||familyPending!=null)){
@@ -434,5 +467,5 @@ public class MainActivity extends Activity {
  void testReadyTone(){if(readyTone!=null)readyTone.startTone(android.media.ToneGenerator.TONE_PROP_ACK,140);new AlertDialog.Builder(this).setTitle("Listening beep test").setMessage("Use the phone media volume buttons to adjust the beep. Bluetooth or headphones may change where the sound is heard.").setPositiveButton("Play again",(d,w)->testReadyTone()).setNegativeButton("Close",null).show();}
  void diagnostics(){LinearLayout l=new LinearLayout(this);l.setOrientation(1);TextView info=new TextView(this);OfflineTurn timing=lastRecognizedOfflineTurn!=null?lastRecognizedOfflineTurn:offlineTurn;info.setText(timing==null?"No offline speech attempt yet.":"Last "+(timing==lastRecognizedOfflineTurn?"recognized command":"attempt")+"\n"+timing.numeric()+(offlineTurn!=timing&&offlineTurn!=null?"\n\nLatest attempt: "+offlineTurn.numeric():""));EditText q=new EditText(this);q.setHint("Test saved name, e.g. Daddy");Button check=new Button(this);check.setText("Search contacts (no call)");l.addView(info);l.addView(q);l.addView(check);check.setOnClickListener(v->{try{List<ContactMatcher.Entry> c=new ContactRepository(this,getPreferences(0)).load();List<ContactMatcher.Entry> m=ContactMatcher.find(q.getText().toString(),c);StringBuilder s=new StringBuilder("Phone contact rows: "+c.size()+"\nMatches: "+m.size()+"\n");for(ContactMatcher.Entry e:m)s.append(e.name).append("\n");info.setText(s);}catch(Exception ex){info.setText("Contact read failed: "+ex.getClass().getSimpleName());}});ScrollView scroll=new ScrollView(this);scroll.addView(l);new AlertDialog.Builder(this).setTitle("Local contact diagnostics").setView(scroll).setPositiveButton("Close",null).show();}
  void alias(){LinearLayout l=new LinearLayout(this);l.setOrientation(1);EditText a=new EditText(this),n=new EditText(this);a.setHint("Spoken name e.g. మా అబ్బాయి");n.setHint("Exact saved contact name");l.addView(a);l.addView(n);new AlertDialog.Builder(this).setTitle("Relationship alias").setView(l).setPositiveButton("Save",(d,w)->{String k=IntentParser.norm(a.getText().toString()),v=n.getText().toString().trim();if(!k.isEmpty()&&!v.isEmpty())getPreferences(0).edit().putString("alias:"+k,v).apply();}).setNegativeButton("Cancel",null).show();}
- @Override protected void onResume(){super.onResume();foreground=true;if(useOfflineSpeech)offlineSpeech.prewarm();resumePending();}@Override protected void onPause(){foreground=false;if(!permissionInFlight)stop();super.onPause();}@Override protected void onDestroy(){stop();offlineSpeech.close();messageWorker.shutdownNow();if(mascotMotion!=null)mascotMotion.cancel();main.removeCallbacksAndMessages(null);if(translator!=null)translator.close();if(tts!=null)tts.shutdown();if(readyTone!=null){readyTone.release();readyTone=null;}super.onDestroy();}
+ @Override protected void onResume(){super.onResume();foreground=true;if(useOfflineSpeech)offlineSpeech.prewarm();resumePending();}@Override protected void onPause(){foreground=false;if(!permissionInFlight)stop();super.onPause();}@Override protected void onStop(){super.onStop();if(!permissionInFlight)welcomeDue=true;}@Override protected void onDestroy(){stop();offlineSpeech.close();messageWorker.shutdownNow();if(mascotMotion!=null)mascotMotion.cancel();main.removeCallbacksAndMessages(null);if(translator!=null)translator.close();if(tts!=null)tts.shutdown();if(readyTone!=null){readyTone.release();readyTone=null;}super.onDestroy();}
 }

@@ -30,6 +30,7 @@ public final class VoiceQaInstrumentation extends Instrumentation {
             MainActivity target = app;
             runOnMainSync(() -> exerciseActivity(target));
             exerciseWelcome(target);
+            exerciseOnlineCue(target);
             OfflineTeluguSpeech local = new OfflineTeluguSpeech(getTargetContext().getAssets());
             try {
                 local.prewarm();
@@ -112,38 +113,72 @@ public final class VoiceQaInstrumentation extends Instrumentation {
         TextToSpeech original=(TextToSpeech)get(app,"tts");
         FakeSpeech speech=new FakeSpeech();
         java.util.concurrent.CountDownLatch began=new java.util.concurrent.CountDownLatch(1);
-        android.content.SharedPreferences prefs=app.getPreferences(0);
-        boolean hadPreference=prefs.contains(MainActivity.WELCOME_DONE);
-        boolean prior=prefs.getBoolean(MainActivity.WELCOME_DONE,false);
         try {
             runOnMainSync(()->{
-                put(app,"tts",speech);put(app,"useOfflineSpeech",false);put(app,"active",true);
-                prefs.edit().remove(MainActivity.WELCOME_DONE).commit();
+                put(app,"tts",speech);put(app,"useOfflineSpeech",false);put(app,"active",true);put(app,"welcomeDue",true);
                 app.startVoiceWelcome(began::countDown);
-                check(MainActivity.VOICE_WELCOME.equals(speech.last)&&began.getCount()==1,"intro spoken before starting the mic");
-                check(!prefs.getBoolean(MainActivity.WELCOME_DONE,false),"no persistence until intro completed");
+                check(MainActivity.VOICE_WELCOME.equals(speech.last)&&began.getCount()==1,"intro spoken before the mic starts");
+                check((Boolean)get(app,"welcomeDue"),"cancelled TTS would still require intro");
                 speech.listener.onDone(speech.lastId);
             });
             check(began.await(5,java.util.concurrent.TimeUnit.SECONDS),"mic opens after intro and guard delay");
             runOnMainSync(()->{
-                check(prefs.getBoolean(MainActivity.WELCOME_DONE,false),"intro completed and recorded");
+                check(!((Boolean)get(app,"welcomeDue")),"intro completed for this visit");
                 speech.last="";
                 boolean[] direct={false};
                 app.startVoiceWelcome(()->direct[0]=true);
-                check(direct[0]&&speech.last.isEmpty(),"subsequent session goes directly to mic without greeting");
-                int token=(Integer)get(app,"generation");
-                check(app.signalMicReady(token),"current ready callback emits cue");
-                check(!app.signalMicReady(token)&&!app.signalMicReady(token-1),"no duplicate or stale readiness cue");
-                app.stop();
-                check(!app.signalMicReady((Integer)get(app,"generation")),"no cue while stopped");
+                check(direct[0]&&speech.last.isEmpty(),"same visit skips greeting");
+                app.onStop();
+                app.startVoiceWelcome(()->{throw new AssertionError("reopen must speak before listening");});
+                check(MainActivity.VOICE_WELCOME.equals(speech.last),"next app visit repeats intro once");
             });
         } finally {
+            runOnMainSync(()->{app.stop();put(app,"tts",original);speech.shutdown();});
+        }
+    }
+
+    private void exerciseOnlineCue(MainActivity app) throws InterruptedException {
+        TextToSpeech original=(TextToSpeech)get(app,"tts");
+        FakeSpeech speech=new FakeSpeech();
+        java.util.concurrent.CountDownLatch recovered=new java.util.concurrent.CountDownLatch(1);
+        final int[] dropped={-1};
+        try {
             runOnMainSync(()->{
-                app.stop();put(app,"tts",original);
-                android.content.SharedPreferences.Editor e=prefs.edit();
-                if(hadPreference)e.putBoolean(MainActivity.WELCOME_DONE,prior);else e.remove(MainActivity.WELCOME_DONE);
-                e.commit();speech.shutdown();
+                put(app,"tts",speech);put(app,"useOfflineSpeech",false);put(app,"active",true);
+                put(app,"firstListen",true);put(app,"firstOnlineRecoveryUsed",false);
+                int token=(Integer)get(app,"generation");dropped[0]=token;
+                MainActivity.OnlineTurn turn=new MainActivity.OnlineTurn(SystemClock.elapsedRealtime());
+                app.onlineReady(token,turn);
+                check(turn.cue<0,"no beep at ready until stabilised");
+                app.onlineDrop(token,turn,recovered::countDown);
+                check(speech.last.isEmpty(),"early drop doesn't interpret silence or speak a failure");
             });
+            check(recovered.await(5,java.util.concurrent.TimeUnit.SECONDS),"early drop re-arms once");
+            SystemClock.sleep(MainActivity.ONLINE_CUE_GUARD_MS+100);
+            final MainActivity.OnlineTurn[] stable={null};
+            runOnMainSync(()->{
+                check(!get(app,"readyCueGeneration").equals(dropped[0]),"dead ready callback cannot emit its delayed beep");
+                stable[0]=new MainActivity.OnlineTurn(SystemClock.elapsedRealtime());
+                int token=(Integer)get(app,"generation");
+                app.onlineReady(token,stable[0]);app.onlineReady(token,stable[0]);
+            });
+            SystemClock.sleep(MainActivity.ONLINE_CUE_GUARD_MS+150);
+            runOnMainSync(()->{
+                check(stable[0].cue>=0,"stable ready listener emits a cue");
+                int token=(Integer)get(app,"generation");
+                check(!app.signalMicReady(token),"cannot emit a duplicate cue");
+                app.onlineDrop(token,stable[0],()->{throw new AssertionError("unbounded rearm");});
+                check(speech.last.contains("మళ్ళీ నొక్కి"),"second drop explains explicit retry");
+                MainActivity.OnlineTurn genuine=new MainActivity.OnlineTurn(0);
+                genuine.ready=10;genuine.cue=360;genuine.speech=700;
+                check(!genuine.earlyDrop(950),"failure after started user speech is not hidden");
+                MainActivity.OnlineTurn echo=new MainActivity.OnlineTurn(0);
+                echo.ready=10;echo.cue=360;echo.speech=410;
+                check(echo.earlyDrop(550)&&!echo.earlyDrop(900),"short cue-overlap blip is bounded");
+                app.stop();check(!app.signalMicReady(token),"stopped session cannot emit a ready cue");
+            });
+        } finally {
+            runOnMainSync(()->{app.stop();put(app,"tts",original);speech.shutdown();});
         }
     }
 
