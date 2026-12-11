@@ -32,15 +32,18 @@ ci_sign "$probe" "$RUNNER_TEMP/bujji-probe.apk"
 if [[ -s "${BASELINE_APK:-}" ]]; then
   ci_sign "$BASELINE_APK" "$RUNNER_TEMP/bujji-previous.apk"
   adb install -g "$RUNNER_TEMP/bujji-previous.apk"
-  adb shell dumpsys package org.bujji.voice | grep -F 'versionCode=43' >/dev/null
+  adb shell dumpsys package org.bujji.voice | grep -F 'versionCode=44' >/dev/null
   adb install -r -g "$RUNNER_TEMP/bujji-latest.apk"
   expected=$("$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$latest" | awk -F"'" 'NR==1{print $4}')
-  [[ "$expected" =~ ^[0-9]+$ ]] && (( expected > 43 ))
+  [[ "$expected" =~ ^[0-9]+$ ]] && (( expected > 44 ))
   adb shell dumpsys package org.bujji.voice | grep -E "versionCode=${expected}([[:space:]]|$)" >/dev/null
-  echo "APK 43 -> $expected Android update passed with CI test signing key"
+  echo "APK 44 -> $expected Android update passed with CI test signing key"
 else
   adb install -g "$RUNNER_TEMP/bujji-latest.apk"
 fi
+# Exercise a user who allows mic/SMS but declines Phone and Contacts.
+adb shell pm revoke org.bujji.voice android.permission.CALL_PHONE
+adb shell pm revoke org.bujji.voice android.permission.READ_CONTACTS
 adb install -t "$RUNNER_TEMP/bujji-probe.apk"
 adb shell am instrument -w org.bujji.voice.test/org.bujji.voice.VoiceQaInstrumentation | tee "$RUNNER_TEMP/bujji-android-qa.log"
 grep -q '^BUJJI_ANDROID_QA_PASS' "$RUNNER_TEMP/bujji-android-qa.log"
@@ -54,7 +57,7 @@ python3 - "$RUNNER_TEMP/bujji-large.xml" <<'PYUI'
 import re,sys,xml.etree.ElementTree as ET
 root=ET.parse(sys.argv[1]).getroot()
 buttons=[n for n in root.iter("node") if n.get("class")=="android.widget.Button" and n.get("clickable")=="true"]
-labels=[n for n in buttons if n.get("text","").startswith("ఎక్కడైనా")]
+labels=[n for n in buttons if n.get("text","").startswith("మాట్లాడటానికి")]
 def height(n):
     x1,y1,x2,y2=map(int,re.findall(r"-?\d+",n.get("bounds")))
     return y2-y1

@@ -29,6 +29,7 @@ public final class VoiceQaInstrumentation extends Instrumentation {
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
             MainActivity target = app;
             runOnMainSync(() -> exerciseActivity(target));
+            runOnMainSync(() -> exercisePermissionAndSms(target));
             exerciseWelcome(target);
             exerciseOnlineCue(target);
             OfflineTeluguSpeech local = new OfflineTeluguSpeech(getTargetContext().getAssets());
@@ -106,6 +107,36 @@ public final class VoiceQaInstrumentation extends Instrumentation {
                     &&!PhoneHistory.same("7000003001","7000003002"),"SMS identity is an actual matching number");
         } finally {
             app.stop(); put(app,"tts",original); speech.shutdown();
+        }
+    }
+
+    private void exercisePermissionAndSms(MainActivity app) {
+        TextToSpeech original=(TextToSpeech)get(app,"tts");
+        FakeSpeech speech=new FakeSpeech();
+        try {
+            put(app,"tts",speech);put(app,"ready",true);put(app,"initFailed",false);
+            put(app,"useOfflineSpeech",false);put(app,"welcomeDue",true);
+            check(!app.granted(android.Manifest.permission.CALL_PHONE)
+                    && !app.granted(android.Manifest.permission.READ_CONTACTS),"Phone and Contacts deliberately denied");
+            app.start();
+            check(MainActivity.VOICE_WELCOME.equals(speech.last)
+                    && !(Boolean)get(app,"permissionInFlight"),"mic-only startup reaches welcome");
+            app.onlineUnavailable(android.speech.SpeechRecognizer.ERROR_NETWORK);
+            check(MainActivity.MIC_SERVICE_FAILURE.equals(speech.last) && get(app,"sr")==null,
+                    "speech service error is spoken in Telugu and mic closes");
+            speech.listener.onError(speech.lastId);
+            // The callback is posted to the UI; stop invalidates it before the next fixture.
+            app.stop();put(app,"active",true);
+            check(app.granted(android.Manifest.permission.READ_SMS) && !app.messageAccess(),
+                    "direct SMS fixture has no notification access");
+            app.handle("messages chaduvu");
+            check(speech.last.contains("గత 30 రోజుల్లో") || speech.last.contains("చదవనా?"),
+                    "plain read command reaches SMS history without notification access");
+            put(app,"active",true);
+            app.handle("phone chei");
+            check("ఎవరికి కాల్ చేయాలి?".equals(speech.last),"bare call asks whom before Phone permission");
+        } finally {
+            app.stop();put(app,"tts",original);speech.shutdown();
         }
     }
 
