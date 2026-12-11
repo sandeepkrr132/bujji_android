@@ -45,8 +45,11 @@ fi
 adb shell pm revoke org.bujji.voice android.permission.CALL_PHONE
 adb shell pm revoke org.bujji.voice android.permission.READ_CONTACTS
 adb install -t "$RUNNER_TEMP/bujji-probe.apk"
-adb shell am instrument -w org.bujji.voice.test/org.bujji.voice.VoiceQaInstrumentation | tee "$RUNNER_TEMP/bujji-android-qa.log"
-grep -q '^BUJJI_ANDROID_QA_PASS' "$RUNNER_TEMP/bujji-android-qa.log"
+if ! adb shell am instrument -w org.bujji.voice.test/org.bujji.voice.VoiceQaInstrumentation | tee "$RUNNER_TEMP/bujji-android-qa.log" ||
+   ! grep -q '^BUJJI_ANDROID_QA_PASS' "$RUNNER_TEMP/bujji-android-qa.log"; then
+  adb logcat -b crash -d -t 100 || true
+  exit 1
+fi
 # A separate Android launch with Android's large-text preference enabled.
 adb shell settings put system font_scale 2.0
 adb shell am force-stop org.bujji.voice

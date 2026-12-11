@@ -28,8 +28,8 @@ public final class VoiceQaInstrumentation extends Instrumentation {
             app = (MainActivity) startActivitySync(new Intent(getTargetContext(),MainActivity.class)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
             MainActivity target = app;
-            runOnMainSync(() -> exerciseActivity(target));
-            runOnMainSync(() -> exercisePermissionAndSms(target));
+            onUi(() -> exerciseActivity(target));
+            onUi(() -> exercisePermissionAndSms(target));
             exerciseWelcome(target);
             exerciseOnlineCue(target);
             OfflineTeluguSpeech local = new OfflineTeluguSpeech(getTargetContext().getAssets());
@@ -45,7 +45,7 @@ public final class VoiceQaInstrumentation extends Instrumentation {
         } catch(Throwable error) {
             result.putString("stream","\nBUJJI_ANDROID_QA_FAIL: "+android.util.Log.getStackTraceString(error));
         } finally {
-            if(app!=null) { MainActivity target=app; runOnMainSync(target::finish); }
+            if(app!=null) { MainActivity target=app; onUi(target::finish); }
         }
         finish(outcome,result);
     }
@@ -149,7 +149,7 @@ public final class VoiceQaInstrumentation extends Instrumentation {
         FakeSpeech speech=new FakeSpeech();
         java.util.concurrent.CountDownLatch began=new java.util.concurrent.CountDownLatch(1);
         try {
-            runOnMainSync(()->{
+            onUi(()->{
                 put(app,"tts",speech);put(app,"useOfflineSpeech",false);put(app,"active",true);put(app,"welcomeDue",true);
                 app.startVoiceWelcome(began::countDown);
                 check(MainActivity.VOICE_WELCOME.equals(speech.last)&&began.getCount()==1,"intro spoken before the mic starts");
@@ -157,7 +157,7 @@ public final class VoiceQaInstrumentation extends Instrumentation {
                 speech.listener.onDone(speech.lastId);
             });
             check(began.await(5,java.util.concurrent.TimeUnit.SECONDS),"mic opens after intro and guard delay");
-            runOnMainSync(()->{
+            onUi(()->{
                 check(!((Boolean)get(app,"welcomeDue")),"intro completed for this visit");
                 speech.last="";
                 boolean[] direct={false};
@@ -168,7 +168,7 @@ public final class VoiceQaInstrumentation extends Instrumentation {
                 check(MainActivity.VOICE_WELCOME.equals(speech.last),"next app visit repeats intro once");
             });
         } finally {
-            runOnMainSync(()->{app.stop();put(app,"tts",original);speech.shutdown();});
+            onUi(()->{app.stop();put(app,"tts",original);speech.shutdown();});
         }
     }
 
@@ -178,7 +178,7 @@ public final class VoiceQaInstrumentation extends Instrumentation {
         java.util.concurrent.CountDownLatch recovered=new java.util.concurrent.CountDownLatch(1);
         final int[] dropped={-1};
         try {
-            runOnMainSync(()->{
+            onUi(()->{
                 put(app,"tts",speech);put(app,"useOfflineSpeech",false);put(app,"active",true);
                 put(app,"firstListen",true);put(app,"firstOnlineRecoveryUsed",false);
                 int token=(Integer)get(app,"generation");dropped[0]=token;
@@ -191,14 +191,14 @@ public final class VoiceQaInstrumentation extends Instrumentation {
             check(recovered.await(5,java.util.concurrent.TimeUnit.SECONDS),"early drop re-arms once");
             SystemClock.sleep(MainActivity.ONLINE_CUE_GUARD_MS+100);
             final MainActivity.OnlineTurn[] stable={null};
-            runOnMainSync(()->{
+            onUi(()->{
                 check(!get(app,"readyCueGeneration").equals(dropped[0]),"dead ready callback cannot emit its delayed beep");
                 stable[0]=new MainActivity.OnlineTurn(SystemClock.elapsedRealtime());
                 int token=(Integer)get(app,"generation");
                 app.onlineReady(token,stable[0]);app.onlineReady(token,stable[0]);
             });
             SystemClock.sleep(MainActivity.ONLINE_CUE_GUARD_MS+150);
-            runOnMainSync(()->{
+            onUi(()->{
                 check(stable[0].cue>=0,"stable ready listener emits a cue");
                 int token=(Integer)get(app,"generation");
                 check(!app.signalMicReady(token),"cannot emit a duplicate cue");
@@ -213,8 +213,15 @@ public final class VoiceQaInstrumentation extends Instrumentation {
                 app.stop();check(!app.signalMicReady(token),"stopped session cannot emit a ready cue");
             });
         } finally {
-            runOnMainSync(()->{app.stop();put(app,"tts",original);speech.shutdown();});
+            onUi(()->{app.stop();put(app,"tts",original);speech.shutdown();});
         }
+    }
+
+    // Preserve UI-thread assertion details instead of crashing the instrumentation process.
+    private void onUi(Runnable work) {
+        java.util.concurrent.atomic.AtomicReference<Throwable> failure=new java.util.concurrent.atomic.AtomicReference<>();
+        runOnMainSync(()->{try{work.run();}catch(Throwable t){failure.set(t);}});
+        if(failure.get()!=null)throw new AssertionError("Android UI test failed",failure.get());
     }
 
     private static void check(boolean value,String what) { if(!value)throw new AssertionError(what); }

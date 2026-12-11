@@ -31,7 +31,10 @@ jobs:
           python tests/prepare_indictrans_android.py
       - name: Test native ONNX Java inference
         run: |
-          curl -fL --retry 2 https://repo.maven.apache.org/maven2/com/microsoft/onnxruntime/onnxruntime/1.23.2/onnxruntime-1.23.2.jar -o /tmp/ort.jar
+          ort_path=com/microsoft/onnxruntime/onnxruntime/1.23.2/onnxruntime-1.23.2.jar
+          curl -fL --retry 2 --max-time 90 "https://repo.maven.apache.org/maven2/$ort_path" -o /tmp/ort.jar ||
+            curl -fL --retry 2 --max-time 90 "https://maven-central.storage-download.googleapis.com/maven2/$ort_path" -o /tmp/ort.jar
+          echo 'e0ab4a1af57d2da09097202f2dfd691e390c82e81183314788ccde4cf7c3cc38  /tmp/ort.jar' | sha256sum -c
           mkdir -p /tmp/native-tests
           javac -encoding UTF-8 -cp /tmp/ort.jar -d /tmp/native-tests app/src/main/java/org/bujji/voice/core/*.java app/src/main/java/org/bujji/voice/IndicTransEngine.java tests/IndicNativeSmoke.java
           java -Xmx3g -cp /tmp/native-tests:/tmp/ort.jar IndicNativeSmoke app/src/main/assets/indictrans
