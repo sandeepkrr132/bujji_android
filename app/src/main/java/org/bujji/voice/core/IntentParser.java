@@ -22,7 +22,7 @@ public final class IntentParser {
  if(one(s,"ముందుది","ముందుది చదువు","ముందు మెసేజ్","previous","previous message","prev"))return new Intent(Kind.PREVIOUS_MESSAGE,"");
  boolean mentionsMessage=s.matches(".*(మెసేజ్|మిసేజ్|సందేశ|మెసేజ|\\bmessages?\\b|\\bsms\\b|ఎస్ ఎం ఎస్|whatsapp|వాట్సాప్).*");
  if(mentionsMessage){
-  if(s.matches("(?:please )?(?:send|text|reply to)\\b.*")||s.matches(".*(?:^|\\s)(?:పంపు|పంపండి|పంపించు|పంపించండి|pampu|pampandi|pampinchu)(?:\\s|$).*"))
+  if(s.matches("(?:please )?(?:send|reply to|text me|text them|text him|text her)\\b.*")||s.matches(".*(?:^|\\s)(?:పంపు|పంపండి|పంపించు|పంపించండి|pampu|pampandi|pampinchu)(?:\\s|$).*"))
    return new Intent(Kind.SEND_UNSUPPORTED,"");
   if(s.matches(".*(?:\\b(?:call|phone|dial|ring)\\b|కాల్|ఫోన్).*")
      &&s.matches(".*(?:\\b(?:number|sender)\\b|\\b(?:that|this|aa|aah|ee|last) message\\b|ఆ మెసేజ్|ఈ మెసేజ్|నంబర్|పంపిన వ్యక్తి).*"))
@@ -38,6 +38,9 @@ public final class IntentParser {
  if(BARE_SPOKEN_CALL.matcher(s).matches())return new Intent(Kind.CALL,"");
  String command="(ఫోన్|కాల్|\\bcall\\b|\\bphone\\b|\\bdial\\b|\\bring\\b)";
  if(s.matches(".*"+command+".*")){
+ // Strip a transliterated suffix only when it immediately follows the call verb.
+ // This preserves a similarly spelled name inside a longer recipient.
+ s=s.replaceFirst("("+command+"\\s+)(?:chei|chay|chayi)$","$1");
  String q=s.replaceAll(command," ").replaceAll("(చేయండి|చేయాలి|చెయ్యాలి|చెయ్యండి|చెయ్యి|చేయి|చెయ్|చెయ్య్|\\bchey(?:y)?i\\b|\\bcheyandi\\b|\\bcheyyali\\b|\\bchey\\b|\\bplease\\b|\\bmake a\\b|\\bto\\b)"," ").replaceAll("\\s+"," ").trim();
  return new Intent(Kind.CALL,stripSuffix(q));}
  return new Intent(Kind.UNKNOWN,s);
