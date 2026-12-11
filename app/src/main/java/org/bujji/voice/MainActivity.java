@@ -215,6 +215,19 @@ public class MainActivity extends Activity {
  }
  void listen(){if(!active||!foreground)return;if(useOfflineSpeech){listenOffline();return;}mascotState("preparing");int token=++generation;clearRecognizer();status.setText("మైక్ సిద్ధమవుతోంది...");try{sr=SpeechRecognizer.createSpeechRecognizer(this);OnlineTurn turn=new OnlineTurn(SystemClock.elapsedRealtime());onlineTurn=turn;var listener=new RecognitionListener(){public void onReadyForSpeech(Bundle b){onlineReady(token,turn);}public void onBeginningOfSpeech(){if(active&&generation==token&&turn.speech<0){turn.speech=SystemClock.elapsedRealtime();mascotState("listening");}}public void onRmsChanged(float f){}public void onBufferReceived(byte[] b){}public void onEndOfSpeech(){if(generation==token){turn.end=SystemClock.elapsedRealtime();mascotState("preparing");status.setText("అర్థం చేసుకుంటున్నాను...");}}public void onPartialResults(Bundle b){}public void onEvent(int i,Bundle b){}public void onError(int e){if(generation!=token||!active)return;turn.result=SystemClock.elapsedRealtime();turn.outcome="error "+e;if(e==SpeechRecognizer.ERROR_NO_MATCH||e==SpeechRecognizer.ERROR_SPEECH_TIMEOUT){onlineDrop(token,turn,MainActivity.this::listen);}else onlineUnavailable(e);}public void onResults(Bundle b){if(generation!=token||!active)return;turn.result=SystemClock.elapsedRealtime();turn.outcome="result";ArrayList<String>a=b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);if(a==null||a.isEmpty()||a.get(0)==null||a.get(0).trim().isEmpty()){onlineDrop(token,turn,MainActivity.this::listen);return;}firstListen=false;alternatives=new ArrayList<>(a);if((engine.state==ConversationEngine.State.CONFIRM||messages.active())&&IntentParser.parse(a.get(0)).kind==IntentParser.Kind.YES){for(String alt:a){IntentParser.Kind k=IntentParser.parse(alt).kind;if(k==IntentParser.Kind.NO||k==IntentParser.Kind.STOP){alternatives=Collections.emptyList();retryVoice();return;}}}handle(a.get(0));}};sr.setRecognitionListener(listener);Intent i=new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);i.putExtra(RecognizerIntent.EXTRA_LANGUAGE,SpokenSender.recognitionLocale(englishNameListen));i.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS,5);sr.startListening(i);main.postDelayed(()->{if(active&&generation==token&&turn.ready<0){turn.outcome="never ready";onlineMiss(firstListen,false);}},12000);}catch(Exception e){if(onlineTurn!=null)onlineTurn.outcome="startup failed";onlineUnavailable(-1);}}
  void handle(String raw){IntentParser.Intent intent=IntentParser.parse(raw);recordTrace(raw,intent);
+ if(intent.kind==IntentParser.Kind.SEND_UNSUPPORTED||intent.kind==IntentParser.Kind.MESSAGE_CALLBACK_UNSUPPORTED){
+  callbackNumber=null;callbackName=null;familyPending=null;aiSuggestion=null;clearSenderLookup();engine.reset();
+  if(intent.kind==IntentParser.Kind.SEND_UNSUPPORTED){
+   traceAction="మెసేజ్ పంపడం అందుబాటులో లేదు.";
+   if(messages.active()&&inboxSessionPermitted())promptMessage(traceAction+" "+messages.resumePrompt());
+   else sayAndEnd(traceAction);
+  }else{
+   traceAction="మెసేజ్ నుంచి నేరుగా కాల్ చేయలేదు.";
+   messages.clear();alternatives=Collections.emptyList();
+   promptMessage(traceAction+" "+engine.accept("call",Collections.emptyList(),null).text);
+  }
+  return;
+ }
  if((intent.kind==IntentParser.Kind.NO||intent.kind==IntentParser.Kind.STOP)
      &&(engine.callInProgress()||engine.awaitingCallFollowUp()||callbackNumber!=null||familyPending!=null)){
   clearSenderLookup();callbackNumber=null;callbackName=null;familyPending=null;aiSuggestion=null;
@@ -390,7 +403,10 @@ public class MainActivity extends Activity {
  if(!p.getBoolean("missed",false)||!messageAccess()||!MessageListener.connected()){speak("మిస్డ్ కాల్స్ కోసం కేర్ గివర్ సెట్టింగ్స్ లో అనుమతి ఇవ్వండి.",this::stop);return true;}
  try{List<String[]> calls=MessageListener.missed();if(calls.isEmpty()){speak("ప్రస్తుతం కనిపించే మిస్డ్ కాల్ నోటిఫికేషన్లు లేవు.",this::stop);return true;}
  StringBuilder text=new StringBuilder("మిస్డ్ కాల్ నోటిఫికేషన్లు "+calls.size()+". ");for(int i=0;i<Math.min(5,calls.size());i++)text.append(calls.get(i)[0]).append(". ");
- String name=calls.get(0)[0];List<FamilyStore.Member> match=family.match(name);if(match.size()==1){callbackNumber=match.get(0).number;callbackName=RelationshipMeaning.spoken(match.get(0).relation);}
+ String name=calls.get(0)[0];
+ List<FamilyStore.Member> match=new ArrayList<>();
+ if(calls.size()==1)for(FamilyStore.Member m:family.list())if(!IntentParser.norm(name).isEmpty()&&IntentParser.norm(name).equals(IntentParser.norm(m.name)))match.add(m);
+ if(match.size()==1){callbackNumber=match.get(0).number;callbackName=match.get(0).name;}
  if(callbackNumber==null){speak(text+" తిరిగి కాల్ చేయడానికి వ్యక్తి పేరు చెప్పండి.",()->{engine.state=ConversationEngine.State.CONTACT;listen();});}else promptMessage(text+callbackName+" కి తిరిగి కాల్ చేయాలా? అవును లేదా వద్దు చెప్పండి.");return true;
  }catch(Exception e){speak("మిస్డ్ కాల్స్ అందుబాటులో లేవు.",this::stop);return true;}
  }

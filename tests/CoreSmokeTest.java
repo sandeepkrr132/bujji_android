@@ -2,6 +2,12 @@ import org.bujji.voice.core.*;import java.util.*;
 public class CoreSmokeTest {
  static void check(boolean ok,String name){if(!ok)throw new AssertionError(name);}
  public static void main(String[] args){
+ for(String raw:Arrays.asList("phone chay","call chay","fone chayi"))check(IntentParser.callNeedsName(IntentParser.parse(raw),Collections.emptyList()),"bare call alias: "+raw);
+ for(String raw:Arrays.asList("send SMS","send a message","మెసేజ్ పంపు","sms pampu"))check(IntentParser.parse(raw).kind==IntentParser.Kind.SEND_UNSUPPORTED,"do not read when asked to send: "+raw);
+ for(String raw:Arrays.asList("call that message number","aa message number ki call chei","ఆ మెసేజ్ నంబర్ కి కాల్ చేయి"))check(IntentParser.parse(raw).kind==IntentParser.Kind.MESSAGE_CALLBACK_UNSUPPORTED,"no guessing the SMS callback target: "+raw);
+ check(IntentParser.parse("Ravi Kumar message chaduvu").kind==IntentParser.Kind.READ_SENDER,"normal sender read survives unsupported-action guard");
+ check(HistoryQuery.parse("missed calls cheppu").person.isEmpty(),"missed calls cheppu is not a person name");
+
  String sample="Your appointment on Monday at 9 AM has been cancelled. Do not visit the clinic. We will contact you with a new date.";
  org.bujji.voice.core.SmartSummary.Result sum=org.bujji.voice.core.SmartSummary.summarize(sample);
  if(!sum.mode.equals("restricted_template")||!sum.text.contains("రద్దయింది")||!sum.text.contains("9"))throw new AssertionError("cancel summary");

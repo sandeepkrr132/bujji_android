@@ -137,6 +137,11 @@ public final class VoiceQaInstrumentation extends Instrumentation {
             put(app,"inboxSessionNotifications",true);
             check(!app.inboxSessionPermitted(),"SMS permission cannot resume a notification-backed inbox");
             put(app,"active",true);
+            app.handle("send SMS");
+            check(speech.last.startsWith("మెసేజ్ పంపడం అందుబాటులో లేదు."),"outgoing command does not open or advance the inbox");
+            app.handle("ఆ మెసేజ్ నంబర్ కి కాల్ చేయి");
+            check(speech.last.contains("ఎవరికి కాల్ చేయాలి?") && get(app,"callbackNumber")==null,
+                    "SMS callback requires an explicit name and never dials the message number");
             app.handle("phone chei");
             check("ఎవరికి కాల్ చేయాలి?".equals(speech.last),"bare call asks whom before Phone permission");
         } finally {
