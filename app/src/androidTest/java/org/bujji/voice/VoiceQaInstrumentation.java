@@ -115,12 +115,13 @@ public final class VoiceQaInstrumentation extends Instrumentation {
         FakeSpeech speech=new FakeSpeech();
         try {
             put(app,"tts",speech);put(app,"ready",true);put(app,"initFailed",false);
-            put(app,"useOfflineSpeech",false);put(app,"welcomeDue",true);
+            put(app,"useOfflineSpeech",true);put(app,"welcomeDue",true);
             check(!app.granted(android.Manifest.permission.CALL_PHONE)
                     && !app.granted(android.Manifest.permission.READ_CONTACTS),"Phone and Contacts deliberately denied");
             app.start();
             check(MainActivity.VOICE_WELCOME.equals(speech.last)
                     && !(Boolean)get(app,"permissionInFlight"),"mic-only startup reaches welcome");
+            put(app,"useOfflineSpeech",false);
             app.onlineUnavailable(android.speech.SpeechRecognizer.ERROR_NETWORK);
             check(MainActivity.MIC_SERVICE_FAILURE.equals(speech.last) && get(app,"sr")==null,
                     "speech service error is spoken in Telugu and mic closes");
@@ -132,6 +133,9 @@ public final class VoiceQaInstrumentation extends Instrumentation {
             app.handle("messages chaduvu");
             check(speech.last.contains("గత 30 రోజుల్లో") || speech.last.contains("చదవనా?"),
                     "plain read command reaches SMS history without notification access");
+            check(app.inboxSessionPermitted(),"SMS-only inbox can resume with SMS permission alone");
+            put(app,"inboxSessionNotifications",true);
+            check(!app.inboxSessionPermitted(),"SMS permission cannot resume a notification-backed inbox");
             put(app,"active",true);
             app.handle("phone chei");
             check("ఎవరికి కాల్ చేయాలి?".equals(speech.last),"bare call asks whom before Phone permission");

@@ -9,6 +9,7 @@ public class MainActivity extends Activity {
  static final String VOICE_WELCOME="నమస్కారం, నేను బుజ్జిని. బీప్ వినగానే మాట్లాడండి. నేను కాల్ చేయగలను, మెసేజ్ చదవగలను.";
  private boolean welcomeDue=true,firstOnlineRecoveryUsed;
  private String permissionNotice;
+ private boolean inboxSessionHistory,inboxSessionNotifications;
  private OnlineTurn onlineTurn;
  static final String VOICE_FAILURE="బుజ్జి గొంతు వినిపించలేదు. ఫోన్‌లో తెలుగు వాయిస్ సెట్టింగ్స్ చూడండి.";
  static final String MIC_SERVICE_FAILURE="వాయిస్ సేవ ప్రస్తుతం పనిచేయడం లేదు. మళ్ళీ నొక్కి ప్రయత్నించండి.";
@@ -68,7 +69,7 @@ public class MainActivity extends Activity {
  void start(){mascotState("preparing");queued=true;surface.setText("సిద్ధమవుతున్నాను");status.setText("మైక్ సిద్ధమవుతోంది...");resumePending();}
  void resumePending(){if(!foreground||permissionInFlight)return;
  if(permissionNotice!=null&&(ready||initFailed)){String notice=permissionNotice;permissionNotice=null;if(ready){active=true;sayAndEnd(notice);}else fallbackCue(notice);return;}
- if(pendingTranscript!=null){String raw=pendingTranscript;pendingTranscript=null;if(granted(Manifest.permission.READ_CONTACTS)){active=true;handle(raw);}else{stop();status.setText("Contacts permission required.");}return;}if(!queued)return;if(!granted(Manifest.permission.RECORD_AUDIO)){permissionInFlight=true;requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO},1);return;}if(initFailed){voicePlaybackFailed();return;}if(!ready)return;if(useOfflineSpeech&&!selectInstalledTeluguVoice()){voicePlaybackFailed();return;}if(!useOfflineSpeech&&!SpeechRecognizer.isRecognitionAvailable(this)){queued=false;active=true;onlineUnavailable(-1);return;}queued=false;active=true;surface.setText("ఆపడానికి నొక్కండి");if(resumeMessages&&messages.active()&&messageAccess()&&MessageListener.connected()){resumeMessages=false;messageRetries=0;promptMessage(messages.resumePrompt());}else{messages.clear();resumeMessages=false;firstListen=true;firstOnlineRecoveryUsed=false;engine.reset();startVoiceWelcome(this::listen);}}
+ if(pendingTranscript!=null){String raw=pendingTranscript;pendingTranscript=null;if(granted(Manifest.permission.READ_CONTACTS)){active=true;handle(raw);}else{stop();status.setText("Contacts permission required.");}return;}if(!queued)return;if(!granted(Manifest.permission.RECORD_AUDIO)){permissionInFlight=true;requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO},1);return;}if(initFailed){voicePlaybackFailed();return;}if(!ready)return;if(useOfflineSpeech&&!selectInstalledTeluguVoice()){voicePlaybackFailed();return;}if(!useOfflineSpeech&&!SpeechRecognizer.isRecognitionAvailable(this)){queued=false;active=true;onlineUnavailable(-1);return;}queued=false;active=true;surface.setText("ఆపడానికి నొక్కండి");if(resumeMessages&&messages.active()){resumeMessages=false;messageRetries=0;if(inboxSessionPermitted())promptMessage(messages.resumePrompt());else{messages.clear();sayAndEnd("మెసేజ్ అనుమతి అందుబాటులో లేదు.");}}else{messages.clear();resumeMessages=false;firstListen=true;firstOnlineRecoveryUsed=false;engine.reset();startVoiceWelcome(this::listen);}}
  void startVoiceWelcome(Runnable beginListening){
   if(!welcomeDue){beginListening.run();return;}
   speak(VOICE_WELCOME,()->{
@@ -359,8 +360,8 @@ public class MainActivity extends Activity {
  android.content.SharedPreferences prefs=getSharedPreferences("message_settings",MODE_PRIVATE);
  boolean sourceEnabled=prefs.getBoolean(q.whatsapp?"whatsapp":"sms",!q.whatsapp);
   if(!sourceEnabled){speak("ఈ మెసేజ్ సేవ ఆఫ్ లో ఉంది. కేర్ గివర్ సెట్టింగ్స్ లో ఆన్ చేయండి.",this::stop);return true;}
-  if(q.whatsapp||!granted(Manifest.permission.READ_SMS)){if(!messageAccess()||!MessageListener.connected()){if(!q.whatsapp){requestFeaturePermission("ఎస్ ఎం ఎస్ చదవడానికి అనుమతి ఇవ్వండి. తర్వాత మెసేజ్ చదవమని మళ్ళీ చెప్పండి.",Manifest.permission.READ_SMS,89);return true;}speak("వాట్సాప్ కోసం కేర్ గివర్ సెట్టింగ్స్ లో నోటిఫికేషన్ అనుమతి ఇవ్వండి.",this::stop);return true;}List<MessageSession.Item> visible=MessageListener.snapshot(!q.whatsapp,q.whatsapp);List<MessageSession.Item> selected=new ArrayList<>();for(MessageSession.Item x:visible){if(x.time<since)continue;if(number==null||SenderIdentity.matchesNotification(x,q.whatsapp,number,label))selected.add(x);}messages.includePromotional(prefs.getBoolean("promotional",false));messages.smartSummary(prefs.getBoolean("smart_summary",true));int n=messages.load(identifySmsContacts(selected),"");if(n==0){speak("కనిపించే నోటిఫికేషన్లు లేవు. పూర్తి మెసేజ్ హిస్టరీ చూడలేను.",this::stop);return true;}if(readNow)readFirstSenderMessage();else promptMessage("కనిపించే నోటిఫికేషన్లు. "+messages.overview()+" చదవనా?");return true;}
- List<MessageSession.Item> rows=PhoneHistory.sms(this,number,label,q.unread,since);messages.includePromotional(prefs.getBoolean("promotional",false));messages.smartSummary(prefs.getBoolean("smart_summary",true));int n=messages.load(identifySmsContacts(rows),"sms");if(n==0){speak(number==null?messages.overview()+" చదవదగిన ఎస్ ఎం ఎస్ లేవు. వాట్సాప్ హిస్టరీ చూడలేదు.":label+" నుంచి "+(q.unread?"చదవని ":q.day.equals("today")?"ఈ రోజు ":"గత 30 రోజులలో ")+"ఎస్ ఎం ఎస్ ఏదీ దొరకలేదు. వాట్సాప్ హిస్టరీ చూడలేదు.",this::stop);return true;}if(readNow)readFirstSenderMessage();else promptMessage((q.day.equals("today")?"ఈ రోజు":q.unread?"చదవని":"గత 30 రోజులలో")+" ఎస్ ఎం ఎస్. "+messages.overview()+" చదవనా?");return true;
+  if(q.whatsapp||!granted(Manifest.permission.READ_SMS)){if(!messageAccess()||!MessageListener.connected()){if(!q.whatsapp){requestFeaturePermission("ఎస్ ఎం ఎస్ చదవడానికి అనుమతి ఇవ్వండి. తర్వాత మెసేజ్ చదవమని మళ్ళీ చెప్పండి.",Manifest.permission.READ_SMS,89);return true;}speak("వాట్సాప్ కోసం కేర్ గివర్ సెట్టింగ్స్ లో నోటిఫికేషన్ అనుమతి ఇవ్వండి.",this::stop);return true;}List<MessageSession.Item> visible=MessageListener.snapshot(!q.whatsapp,q.whatsapp);List<MessageSession.Item> selected=new ArrayList<>();for(MessageSession.Item x:visible){if(x.time<since)continue;if(number==null||SenderIdentity.matchesNotification(x,q.whatsapp,number,label))selected.add(x);}messages.includePromotional(prefs.getBoolean("promotional",false));messages.smartSummary(prefs.getBoolean("smart_summary",true));inboxSessionHistory=false;inboxSessionNotifications=true;int n=messages.load(identifySmsContacts(selected),"");if(n==0){speak("కనిపించే నోటిఫికేషన్లు లేవు. పూర్తి మెసేజ్ హిస్టరీ చూడలేను.",this::stop);return true;}if(readNow)readFirstSenderMessage();else promptMessage("కనిపించే నోటిఫికేషన్లు. "+messages.overview()+" చదవనా?");return true;}
+ List<MessageSession.Item> rows=PhoneHistory.sms(this,number,label,q.unread,since);messages.includePromotional(prefs.getBoolean("promotional",false));messages.smartSummary(prefs.getBoolean("smart_summary",true));inboxSessionHistory=true;inboxSessionNotifications=false;int n=messages.load(identifySmsContacts(rows),"sms");if(n==0){speak(number==null?messages.overview()+" చదవదగిన ఎస్ ఎం ఎస్ లేవు. వాట్సాప్ హిస్టరీ చూడలేదు.":label+" నుంచి "+(q.unread?"చదవని ":q.day.equals("today")?"ఈ రోజు ":"గత 30 రోజులలో ")+"ఎస్ ఎం ఎస్ ఏదీ దొరకలేదు. వాట్సాప్ హిస్టరీ చూడలేదు.",this::stop);return true;}if(readNow)readFirstSenderMessage();else promptMessage((q.day.equals("today")?"ఈ రోజు":q.unread?"చదవని":"గత 30 రోజులలో")+" ఎస్ ఎం ఎస్. "+messages.overview()+" చదవనా?");return true;
  }catch(Exception e){speak("ఫోన్ హిస్టరీ చదవలేకపోయాను. అనుమతులు తనిఖీ చేయండి.",this::stop);return true;}
  }
  void readFirstSenderMessage(){
@@ -405,6 +406,11 @@ public class MainActivity extends Activity {
  if(family.direct()&&m.direct){speak(RelationshipMeaning.spoken(m.relation)+" కి కాల్ చేస్తున్నాను.",()->placeCall(m.number));}else{familyPending=m;promptMessage(RelationshipMeaning.spoken(m.relation)+" కి ఫోన్ చేయాలా? అవును లేదా వద్దు చెప్పండి.");}return true;
  }
  void promptMessage(String text){speak(text,()->afterVoiceSpeech(this::listen));}
+ boolean inboxSessionPermitted(){
+  return (!inboxSessionHistory||granted(Manifest.permission.READ_SMS))
+   &&(!inboxSessionNotifications||(messageAccess()&&MessageListener.connected()))
+   &&(inboxSessionHistory||inboxSessionNotifications);
+ }
  void pauseMessages(){if(!messages.active()){stop();return;}resumeMessages=true;halt();status.setText("మెసేజ్‌లు కొనసాగించడానికి నొక్కండి");}
  void retryVoice(){aiSuggestion=null;if(pendingSender!=null){askSenderAgain();return;}if(messages.active()){if(++messageRetries>=3){speak("మెసేజ్‌లు కొనసాగించడానికి మళ్ళీ నొక్కండి.",this::pauseMessages);}else promptMessage("స్పష్టంగా వినిపించలేదు. "+messages.resumePrompt());return;}if(firstListen){firstListen=false;promptMessage(useOfflineSpeech?"మళ్ళీ చెప్పండి. బీప్ తర్వాత మాట్లాడండి.":"నా మాట పూర్తయ్యాక మళ్ళీ చెప్పండి.");return;}respond(engine.retry());}
  @Override protected void onActivityResult(int req,int result,Intent data){super.onActivityResult(req,result,data);if(req!=88||result!=RESULT_OK||data==null||data.getData()==null)return;Uri uri=data.getData();status.setText("Checking offline model files...");new Thread(()->{try{MiniAi[] pair=ModelInstall.install(this,uri);commandMini=pair[0];smsMini=pair[1];runOnUiThread(()->{if(!isFinishing()&&!isDestroyed())new AlertDialog.Builder(this).setTitle("Mini AI ready").setMessage("Both original trained models verified and installed. Open Local AI diagnostics to test them.").setPositiveButton("OK",null).show();});}catch(Exception e){runOnUiThread(()->{if(!isFinishing()&&!isDestroyed())new AlertDialog.Builder(this).setTitle("Import failed").setMessage("Choose the original Bujji_Mini_AI_Model_Assets.zip. "+e.getMessage()).setPositiveButton("OK",null).show();});}},"mini-ai-import").start();}
@@ -466,6 +472,7 @@ public class MainActivity extends Activity {
  if(!getSharedPreferences("message_settings",MODE_PRIVATE).getBoolean("smart_summary",true)&&translationReady&&translator!=null&&text.matches("(?s).*[A-Za-z]{3,}.*")&&!text.matches("(?s).*సున్నితమైన సమాచారం.*")){int token=++generation;clearRecognizer();status.setText("తెలుగులోకి అనువదిస్తున్నాను...");translator.translate(text).addOnSuccessListener(t->{if(active&&foreground&&generation==token)messageSpeakOriginal(t!=null&&t.matches("(?s).*[ఀ-౿].*")?"అనువాదం. "+t:text);}).addOnFailureListener(e->{if(active&&foreground&&generation==token)messageSpeakOriginal(text);});main.postDelayed(()->{if(active&&foreground&&generation==token)messageSpeakOriginal(text);},10000);return;}messageSpeakOriginal(text);
  }
  void messageSpeakOriginal(String text){
+  if(messages.active()&&!inboxSessionPermitted()){messages.clear();sayAndEnd("మెసేజ్ అనుమతి అందుబాటులో లేదు.");return;}
  // Use a local Telugu voice for private message content. Do not send messages to network TTS.
  android.speech.tts.Voice original=tts.getVoice();
  if(!selectInstalledTeluguVoice()){messages.clear();speak("మెసేజ్ చదవడానికి ఆఫ్‌లైన్ తెలుగు వాయిస్ అవసరం. సెట్టింగ్స్ లో ఏర్పాటు చేయండి.",this::stop);return;}
@@ -484,7 +491,7 @@ public class MainActivity extends Activity {
  if(in.kind==IntentParser.Kind.CALL){messages.clear();return false;}
  if(messages.active()&&(in.kind==IntentParser.Kind.STOP||in.kind==IntentParser.Kind.NO)){messages.clear();return false;}
  if(messages.active()&&(in.kind==IntentParser.Kind.YES||in.kind==IntentParser.Kind.NEXT_MESSAGE||in.kind==IntentParser.Kind.PREVIOUS_MESSAGE||in.kind==IntentParser.Kind.REPEAT||(in.kind==IntentParser.Kind.READ&&in.query.isEmpty()))){
- if((!messageAccess()||!MessageListener.connected())&&!granted("android.permission.READ_SMS")){messages.clear();speak("మెసేజ్ అనుమతి అందుబాటులో లేదు.",this::stop);return true;}
+ if(!inboxSessionPermitted()){messages.clear();speak("మెసేజ్ అనుమతి అందుబాటులో లేదు.",this::stop);return true;}
  messageRetries=0;String text=in.kind==IntentParser.Kind.REPEAT?messages.current():in.kind==IntentParser.Kind.PREVIOUS_MESSAGE?messages.previous():messages.next();MessageSession.Item selected=messages.selected();if(messages.usesSmartSummary()&&selected!=null&&!MessageSession.sensitive(selected.sender+" "+selected.body)&&text.startsWith("చదవడానికి మెసేజ్ లేదు.")==false&&!text.equals("ఇంకా మెసేజ్‌లు లేవు.")&&!text.equals("ఇదే మొదటి మెసేజ్.")){readHybrid(selected,text);}else messageSpeak(text);return true;
  }
  if(in.kind!=IntentParser.Kind.READ&&in.kind!=IntentParser.Kind.CHECK_MESSAGES&&in.kind!=IntentParser.Kind.READ_SENDER)return false;
@@ -509,7 +516,9 @@ public class MainActivity extends Activity {
    Calendar since=Calendar.getInstance();since.add(Calendar.DAY_OF_YEAR,-30);
    inbox.addAll(PhoneHistory.sms(this,null,null,false,since.getTimeInMillis()));
   }catch(RuntimeException historyError){if(!notify)throw historyError;direct=false;}
-  if(notify&&(wantSms&&!direct||wantWa))inbox.addAll(MessageListener.snapshot(wantSms&&!direct,wantWa));
+  inboxSessionHistory=direct;
+  inboxSessionNotifications=notify&&(wantSms&&!direct||wantWa);
+  if(inboxSessionNotifications)inbox.addAll(MessageListener.snapshot(wantSms&&!direct,wantWa));
   List<MessageSession.Item> snapshot=identifySmsContacts(inbox);
   messages.includePromotional(prefs.getBoolean("promotional",false));messages.smartSummary(prefs.getBoolean("smart_summary",true));
   int n=in.kind==IntentParser.Kind.READ_SENDER?messages.loadSender(snapshot,in.query):messages.load(snapshot,in.query);
