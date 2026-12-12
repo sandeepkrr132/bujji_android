@@ -32,6 +32,7 @@ public final class VoiceQaInstrumentation extends Instrumentation {
             onUi(() -> exercisePermissionAndSms(target));
             exerciseWelcome(target);
             exerciseOnlineCue(target);
+            exerciseCueAdjacentFailure(target);
             OfflineTeluguSpeech local = new OfflineTeluguSpeech(getTargetContext().getAssets());
             try {
                 local.prewarm();
@@ -216,6 +217,48 @@ public final class VoiceQaInstrumentation extends Instrumentation {
                 echo.ready=10;echo.cue=360;echo.speech=410;
                 check(echo.earlyDrop(550)&&!echo.earlyDrop(900),"short cue-overlap blip is bounded");
                 app.stop();check(!app.signalMicReady(token),"stopped session cannot emit a ready cue");
+            });
+        } finally {
+            onUi(()->{app.stop();put(app,"tts",original);speech.shutdown();});
+        }
+    }
+
+    private void exerciseCueAdjacentFailure(MainActivity app) throws InterruptedException {
+        TextToSpeech original=(TextToSpeech)get(app,"tts");
+        FakeSpeech speech=new FakeSpeech();
+        java.util.concurrent.CountDownLatch recovered=new java.util.concurrent.CountDownLatch(1);
+        MainActivity.OnlineTurn[] first={null};
+        try {
+            onUi(()->{
+                put(app,"tts",speech);put(app,"active",true);put(app,"useOfflineSpeech",false);
+                put(app,"firstListen",true);put(app,"firstOnlineRecoveryUsed",false);
+                int token=(Integer)get(app,"generation");
+                long now=SystemClock.elapsedRealtime();
+                // Preserve the handset's 95 ms onset and result delays; synthesize the unknown duration.
+                MainActivity.OnlineTurn turn=new MainActivity.OnlineTurn(now-1248);
+                turn.ready=turn.start+112;turn.cue=turn.ready+461;turn.speech=turn.cue+95;
+                turn.end=now-95;turn.result=now;turn.outcome="error 7";
+                first[0]=turn;
+                check(turn.result-turn.cue>450 && turn.earlyDrop(now),"cue-adjacent short audio with delayed NO_MATCH");
+                long shortEnd=turn.end;
+                turn.end=turn.speech+1201;
+                check(!turn.earlyDrop(turn.end+95),"long speech is not treated as a cue blip");
+                turn.end=shortEnd;
+                check(!turn.earlyDrop(turn.cue+2401),"late provider failure does not rearm");
+                app.onlineDrop(token,turn,recovered::countDown);
+                check(speech.last.isEmpty(),"no spoken error before recovery");
+                check(get(app,"rearmedOnlineTurn")==turn && turn.timing().contains("cue to result 675 ms")
+                      && turn.timing().contains("retry: brief cue-adjacent audio"),"preserve first timing and retry decision");
+            });
+            check(recovered.await(5,java.util.concurrent.TimeUnit.SECONDS),"early audio failure reacquires once");
+            onUi(()->{
+                int token=(Integer)get(app,"generation");
+                MainActivity.OnlineTurn second=new MainActivity.OnlineTurn(SystemClock.elapsedRealtime());
+                put(app,"onlineTurn",second);
+                app.onlineDrop(token,second,()->{throw new AssertionError("must not rearm twice");});
+                check(get(app,"rearmedOnlineTurn")==first[0] && get(app,"onlineTurn")==second,
+                      "retain both independent attempts");
+                check(speech.last.contains("మళ్ళీ నొక్కి"),"bounded failure asks user to retry");
             });
         } finally {
             onUi(()->{app.stop();put(app,"tts",original);speech.shutdown();});

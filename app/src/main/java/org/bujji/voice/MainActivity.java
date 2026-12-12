@@ -10,28 +10,34 @@ public class MainActivity extends Activity {
  private boolean welcomeDue=true,firstOnlineRecoveryUsed;
  private String permissionNotice;
  private boolean inboxSessionHistory,inboxSessionNotifications;
- private OnlineTurn onlineTurn;
+ private OnlineTurn onlineTurn, rearmedOnlineTurn;
  static final String VOICE_FAILURE="బుజ్జి గొంతు వినిపించలేదు. ఫోన్‌లో తెలుగు వాయిస్ సెట్టింగ్స్ చూడండి.";
  static final String MIC_SERVICE_FAILURE="వాయిస్ సేవ ప్రస్తుతం పనిచేయడం లేదు. మళ్ళీ నొక్కి ప్రయత్నించండి.";
  static final long ONLINE_CUE_GUARD_MS=350, ONLINE_REARM_MS=150;
  static final class OnlineTurn {
   final long start;
   long ready=-1, speech=-1, cue=-1, end=-1, result=-1;
-  String outcome="preparing";
+  String outcome="preparing", rearmReason="";
   String timing(){
    return outcome+" · ready "+since(ready,start)+" · cue "+since(cue,ready)
-     +" · speech "+since(speech,cue)+" · result "+since(result,end);
+     +" · speech "+since(speech,cue)+" · detected audio "+since(end,speech)
+     +" · result "+since(result,end)+" · cue to result "+since(result,cue)
+     +(rearmReason.isEmpty()?"":" · retry: "+rearmReason);
   }
   private static String since(long a,long b){return a<0||b<0? "—":(a-b)+" ms";}
   OnlineTurn(long start){this.start=start;}
   boolean shouldWaitForCue(){return ready>=0&&speech<0&&cue<0;}
-  boolean earlyDrop(long now){
+  String recoveryReason(long now){
    long base=ready<0?start:ready;
-   if(now<base||now-base>1300)return false;
-   if(speech<0)return true;
-   // A blip starting during the played cue can be the speaker, not a user utterance.
-   return cue>=0&&speech>=cue&&speech-cue<=140&&now-cue<=450;
+   if(speech<0)return now>=base&&now-base<=1300?"early close":"";
+   // Only a failed result reaches this policy. Never discard recognized words.
+   // Cue-adjacent audio can be environmental or from the device; timing cannot identify it.
+   if(cue<0||speech<cue||speech-cue>180||now<speech||now-cue>2400)return "";
+   if(end<0)return now-cue<=450?"cue-adjacent audio without end":"";
+   // The recognizer may report NO_MATCH well after a short burst has ended.
+   return end>=speech&&now>=end&&end-speech<=1200&&now-end<=1400?"brief cue-adjacent audio":"";
   }
+  boolean earlyDrop(long now){return !recoveryReason(now).isEmpty();}
  }
  private int readyCueGeneration=-1;
  static final String HEARD_BUTTON="బుజ్జి ఏం విన్నది?";
@@ -66,7 +72,7 @@ public class MainActivity extends Activity {
  android.graphics.drawable.GradientDrawable round(int color,int radius){android.graphics.drawable.GradientDrawable d=new android.graphics.drawable.GradientDrawable();d.setColor(color);d.setCornerRadius(dp(radius));return d;}
  void homeTap(){if(readingMessage)interruptMessage();else if(active||queued)stop();else start();}
  void mascotState(String state){if(mascot==null)return;if(mascotMotion!=null)mascotMotion.cancel();mascot.state(state);mascot.phase(0);if(stateLabel!=null)stateLabel.setText(state.equals("listening")?"వింటున్నాను…":state.equals("speaking")?"చెబుతున్నాను…":state.equals("preparing")?"సిద్ధమవుతున్నాను…":"మీకు ఏం సహాయం చేయాలి?");if(!state.equals("idle")){mascotMotion=android.animation.ValueAnimator.ofFloat(0f,1f);mascotMotion.setDuration(state.equals("speaking")?750:1300);mascotMotion.setRepeatCount(android.animation.ValueAnimator.INFINITE);mascotMotion.setRepeatMode(android.animation.ValueAnimator.REVERSE);mascotMotion.addUpdateListener(v->mascot.phase((Float)v.getAnimatedValue()));mascotMotion.start();}}
- void start(){mascotState("preparing");queued=true;surface.setText("సిద్ధమవుతున్నాను");status.setText("మైక్ సిద్ధమవుతోంది...");resumePending();}
+ void start(){onlineTurn=null;rearmedOnlineTurn=null;mascotState("preparing");queued=true;surface.setText("సిద్ధమవుతున్నాను");status.setText("మైక్ సిద్ధమవుతోంది...");resumePending();}
  void resumePending(){if(!foreground||permissionInFlight)return;
  if(permissionNotice!=null&&(ready||initFailed)){String notice=permissionNotice;permissionNotice=null;if(ready){active=true;sayAndEnd(notice);}else fallbackCue(notice);return;}
  if(pendingTranscript!=null){String raw=pendingTranscript;pendingTranscript=null;if(granted(Manifest.permission.READ_CONTACTS)){active=true;handle(raw);}else{stop();status.setText("Contacts permission required.");}return;}if(!queued)return;if(!granted(Manifest.permission.RECORD_AUDIO)){permissionInFlight=true;requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO},1);return;}if(initFailed){voicePlaybackFailed();return;}if(!ready)return;if(useOfflineSpeech&&!selectInstalledTeluguVoice()){voicePlaybackFailed();return;}if(!useOfflineSpeech&&!SpeechRecognizer.isRecognitionAvailable(this)){queued=false;active=true;onlineUnavailable(-1);return;}queued=false;active=true;surface.setText("ఆపడానికి నొక్కండి");if(resumeMessages&&messages.active()){resumeMessages=false;messageRetries=0;if(inboxSessionPermitted())promptMessage(messages.resumePrompt());else{messages.clear();sayAndEnd("మెసేజ్ అనుమతి అందుబాటులో లేదు.");}}else{messages.clear();resumeMessages=false;firstListen=true;firstOnlineRecoveryUsed=false;engine.reset();startVoiceWelcome(this::listen);}}
@@ -175,10 +181,11 @@ public class MainActivity extends Activity {
    traceRow(rows,"అర్థం చేసుకున్నది",traceAction);
    if(!traceDetail.isEmpty())traceRow(rows,"ఫలితం",traceDetail);
   }
-  traceRow(rows,"గోప్యత","ఈ స్క్రీన్‌లో చివరి ప్రయత్నం మాత్రమే ఉంటుంది. మెసేజ్ టెక్స్ట్ చూపించదు.");
+  traceRow(rows,"గోప్యత","మైక్ సమయాలు ఈసారి ప్రయత్నానికి మాత్రమే. మెసేజ్ టెక్స్ట్ చూపించదు.");
   AlertDialog.Builder b=new AlertDialog.Builder(this).setTitle(HEARD_BUTTON).setView(scroll).setPositiveButton("మూసివేయి",null);
-  if(onlineTurn!=null)traceRow(rows,"మైక్ సమయం",onlineTurn.timing());
-  if(!traceMode.isEmpty()||!traceMiss.isEmpty()||onlineTurn!=null)b.setNeutralButton("తొలగించు",(d,w)->{traceMode="";traceHeard="";traceAction="";traceDetail="";traceMiss="";onlineTurn=null;});
+  if(rearmedOnlineTurn!=null)traceRow(rows,"మొదటి ప్రయత్నం మైక్ సమయం",rearmedOnlineTurn.timing());
+  if(onlineTurn!=null&&onlineTurn!=rearmedOnlineTurn)traceRow(rows,"మైక్ సమయం",onlineTurn.timing());
+  if(!traceMode.isEmpty()||!traceMiss.isEmpty()||onlineTurn!=null||rearmedOnlineTurn!=null)b.setNeutralButton("తొలగించు",(d,w)->{traceMode="";traceHeard="";traceAction="";traceDetail="";traceMiss="";onlineTurn=null;rearmedOnlineTurn=null;});
   b.show();
  }
  void traceRow(LinearLayout rows,String label,String value){
@@ -205,8 +212,9 @@ public class MainActivity extends Activity {
  }
  void onlineDrop(int token,OnlineTurn turn,Runnable rearm){
   if(!active||!foreground||generation!=token)return;
-  if(firstListen&&!firstOnlineRecoveryUsed&&turn.earlyDrop(SystemClock.elapsedRealtime())){
-   firstOnlineRecoveryUsed=true;turn.outcome="early retry";
+  String reason=firstListen&&!firstOnlineRecoveryUsed?turn.recoveryReason(SystemClock.elapsedRealtime()):"";
+  if(!reason.isEmpty()){
+   firstOnlineRecoveryUsed=true;turn.rearmReason=reason;rearmedOnlineTurn=turn;
    int next=++generation;clearRecognizer();mascotState("preparing");status.setText("మైక్ మళ్ళీ సిద్ధమవుతోంది...");
    main.postDelayed(()->{if(active&&foreground&&generation==next)rearm.run();},ONLINE_REARM_MS);
    return;
