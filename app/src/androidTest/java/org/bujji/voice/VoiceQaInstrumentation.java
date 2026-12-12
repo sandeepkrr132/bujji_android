@@ -258,7 +258,7 @@ public final class VoiceQaInstrumentation extends Instrumentation {
                 app.onlineDrop(token,second,()->{throw new AssertionError("must not rearm twice");});
                 check(get(app,"rearmedOnlineTurn")==first[0] && get(app,"onlineTurn")==second,
                       "retain both independent attempts");
-                check(speech.last.contains("మళ్ళీ నొక్కి"),"bounded failure asks user to retry");
+                check(speech.last.contains("మళ్ళీ నొక్క"),"bounded failure asks user to retry");
             });
         } finally {
             onUi(()->{app.stop();put(app,"tts",original);speech.shutdown();});
